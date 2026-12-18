@@ -1,0 +1,92 @@
+import Link from "next/link";
+import { requireUser } from "@/lib/auth";
+import { MODALITY_LABEL, certificateStatus, formatDate } from "@/lib/certificates";
+import { verifyUrl } from "@/lib/certificates";
+
+export const metadata = { title: "Mi cuenta" };
+
+function linkedInUrl(c: { code: string; course_title: string; issued_at: string; expires_at: string }) {
+  const issued = new Date(`${c.issued_at}T00:00:00`);
+  const expires = new Date(`${c.expires_at}T00:00:00`);
+  const params = new URLSearchParams({
+    startTask: "CERTIFICATION_NAME",
+    name: c.course_title,
+    organizationName: "TecnoSecurity",
+    issueYear: String(issued.getFullYear()),
+    issueMonth: String(issued.getMonth() + 1),
+    expirationYear: String(expires.getFullYear()),
+    expirationMonth: String(expires.getMonth() + 1),
+    certUrl: verifyUrl(c.code),
+    certId: c.code,
+  });
+  return `https://www.linkedin.com/profile/add?${params}`;
+}
+
+export default async function AccountPage() {
+  const { supabase, user, profile } = await requireUser("/mi-cuenta");
+
+  const { data: progress } = await supabase
+    .from("progress")
+    .select("lesson_id, lessons(course_id, courses(slug, title))")
+    .eq("user_id", user.id);
+  const courses = new Map<string, { slug: string; title: string; done: number }>();
+  for (const p of (progress ?? []) as unknown as { lessons: { courses: { slug: string; title: string } } | null }[]) {
+    const c = p.lessons?.courses;
+    if (!c) continue;
+    const entry = courses.get(c.slug) ?? { ...c, done: 0 };
+    entry.done += 1;
+    courses.set(c.slug, entry);
+  }
+
+  const { data: certificates } = await supabase
+    .from("certificates")
+    .select("code, course_title, modality, issued_at, expires_at, revoked, last_name")
+    .eq("user_id", user.id)
+    .order("issued_at", { ascending: false });
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-12">
+      <h1 className="text-3xl font-bold">Hola, {profile?.first_name || user.email}</h1>
+
+      <h2 className="mt-10 text-xl font-bold">Mis cursos</h2>
+      {courses.size === 0 ? (
+        <p className="mt-2 text-slate-600">Aún no empiezas ningún curso. <Link className="font-semibold text-brand-700" href="/#cursos">Ver cursos</Link></p>
+      ) : (
+        <ul className="mt-4 grid gap-3 md:grid-cols-2">
+          {[...courses.values()].map((c) => (
+            <li key={c.slug} className="card">
+              <Link href={`/cursos/${c.slug}`} className="font-bold hover:text-brand-700">{c.title}</Link>
+              <p className="text-sm text-slate-500">{c.done} lecciones vistas</p>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h2 className="mt-10 text-xl font-bold">Mis certificados</h2>
+      {!certificates?.length ? (
+        <p className="mt-2 text-slate-600">Cuando apruebes un curso, tu certificado aparecerá aquí.</p>
+      ) : (
+        <ul className="mt-4 space-y-3">
+          {certificates.map((c) => {
+            const status = certificateStatus(c);
+            return (
+              <li key={c.code} className="card flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <p className="font-bold">{c.course_title}</p>
+                  <p className="text-sm text-slate-500">
+                    {c.code} · {MODALITY_LABEL[c.modality]} · Vigente hasta {formatDate(c.expires_at)} · <span className="capitalize">{status}</span>
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <a className="btn" href={`/api/certificados/${c.code}/pdf?apellido=${encodeURIComponent(c.last_name)}`}>PDF</a>
+                  <a className="btn-secondary" href={linkedInUrl(c)} target="_blank" rel="noreferrer">Agregar a LinkedIn</a>
+                  <Link className="btn-secondary" href={`/verificar/${c.code}`}>Ver verificación</Link>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
