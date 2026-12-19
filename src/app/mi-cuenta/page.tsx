@@ -1,39 +1,40 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { MODALITY_LABEL, certificateStatus, formatDate } from "@/lib/certificates";
-import { verifyUrl } from "@/lib/certificates";
+import { MODALITY_LABEL, certificateStatus, formatDate, verifyUrl } from "@/lib/certificates";
+import { currentOrigin } from "@/lib/tenant";
 
 export const metadata = { title: "Mi cuenta" };
 
-function linkedInUrl(c: { code: string; course_title: string; issued_at: string; expires_at: string }) {
+function linkedInUrl(c: { code: string; course_title: string; issued_at: string; expires_at: string }, org: string, origin: string) {
   const issued = new Date(`${c.issued_at}T00:00:00`);
   const expires = new Date(`${c.expires_at}T00:00:00`);
   const params = new URLSearchParams({
     startTask: "CERTIFICATION_NAME",
     name: c.course_title,
-    organizationName: "TecnoSecurity",
+    organizationName: org,
     issueYear: String(issued.getFullYear()),
     issueMonth: String(issued.getMonth() + 1),
     expirationYear: String(expires.getFullYear()),
     expirationMonth: String(expires.getMonth() + 1),
-    certUrl: verifyUrl(c.code),
+    certUrl: verifyUrl(origin, c.code),
     certId: c.code,
   });
   return `https://www.linkedin.com/profile/add?${params}`;
 }
 
 export default async function AccountPage() {
-  const { supabase, user, profile } = await requireUser("/mi-cuenta");
+  const { supabase, user, profile, tenant } = await requireUser("/mi-cuenta");
+  const origin = await currentOrigin();
 
   const { data: progress } = await supabase
     .from("progress")
-    .select("lesson_id, lessons(course_id, courses(slug, title))")
+    .select("lesson_id, lessons(course_id, courses(slug, title, tenant_id))")
     .eq("user_id", user.id);
   const courses = new Map<string, { slug: string; title: string; done: number }>();
-  for (const p of (progress ?? []) as unknown as { lessons: { courses: { slug: string; title: string } } | null }[]) {
+  for (const p of (progress ?? []) as unknown as { lessons: { courses: { slug: string; title: string; tenant_id: string } } | null }[]) {
     const c = p.lessons?.courses;
-    if (!c) continue;
-    const entry = courses.get(c.slug) ?? { ...c, done: 0 };
+    if (!c || c.tenant_id !== tenant.id) continue;
+    const entry = courses.get(c.slug) ?? { slug: c.slug, title: c.title, done: 0 };
     entry.done += 1;
     courses.set(c.slug, entry);
   }
@@ -42,6 +43,7 @@ export default async function AccountPage() {
     .from("certificates")
     .select("code, course_title, modality, issued_at, expires_at, revoked, last_name")
     .eq("user_id", user.id)
+    .eq("tenant_id", tenant.id)
     .order("issued_at", { ascending: false });
 
   return (
@@ -79,7 +81,7 @@ export default async function AccountPage() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <a className="btn" href={`/api/certificados/${c.code}/pdf?apellido=${encodeURIComponent(c.last_name)}`}>PDF</a>
-                  <a className="btn-secondary" href={linkedInUrl(c)} target="_blank" rel="noreferrer">Agregar a LinkedIn</a>
+                  <a className="btn-secondary" href={linkedInUrl(c, tenant.name, origin)} target="_blank" rel="noreferrer">Agregar a LinkedIn</a>
                   <Link className="btn-secondary" href={`/verificar/${c.code}`}>Ver verificación</Link>
                 </div>
               </li>

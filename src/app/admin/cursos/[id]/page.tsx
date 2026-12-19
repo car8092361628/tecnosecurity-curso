@@ -6,8 +6,8 @@ import { addLesson, deleteCourse, deleteLesson, updateCourse, updateLesson } fro
 export default async function EditCourse({ params, searchParams }: PageProps<"/admin/cursos/[id]">) {
   const { id } = await params;
   const sp = await searchParams;
-  const { supabase } = await requireAdmin();
-  const { data: course } = await supabase.from("courses").select("*").eq("id", id).maybeSingle();
+  const { supabase, tenant } = await requireAdmin();
+  const { data: course } = await supabase.from("courses").select("*").eq("id", id).eq("tenant_id", tenant.id).maybeSingle();
   if (!course) notFound();
   const { data: lessons } = await supabase.from("lessons").select("*").eq("course_id", id).order("position");
 
