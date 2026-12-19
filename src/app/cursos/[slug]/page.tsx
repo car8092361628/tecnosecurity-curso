@@ -35,16 +35,16 @@ export default async function CoursePage({ params }: PageProps<"/cursos/[slug]">
 
   return (
     <div>
-      <section className="bg-ink-900 py-14 text-white">
+      <section className="bg-brand-gradient py-14 text-white">
         <div className="mx-auto max-w-4xl px-4">
-          <Link href="/#cursos" className="text-sm text-slate-300 hover:underline">← Todos los cursos</Link>
+          <Link href="/#cursos" className="text-sm text-white/80 hover:underline">← Todos los cursos</Link>
           <h1 className="mt-3 text-4xl font-extrabold">{course.title}</h1>
-          <p className="mt-4 text-lg text-slate-300">{course.summary}</p>
+          <p className="mt-4 text-lg text-white/85">{course.summary}</p>
           {user && total > 0 && (
-            <p className="mt-4 text-sm text-brand-100">Tu avance: {done.size} de {total} lecciones</p>
+            <p className="mt-4 text-sm text-white/90">Tu avance: {done.size} de {total} lecciones</p>
           )}
           {first && (
-            <Link href={user ? `/cursos/${slug}/${first.id}` : `/login?next=/cursos/${slug}/${first.id}`} className="btn mt-6">
+            <Link href={user ? `/cursos/${slug}/${first.id}` : `/login?next=/cursos/${slug}/${first.id}`} className="btn-light mt-6">
               {user ? (done.size ? "Continuar" : "Empezar curso") : "Regístrate para empezar"}
             </Link>
           )}
