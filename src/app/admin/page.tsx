@@ -5,11 +5,12 @@ import { createCourse } from "./actions";
 export const metadata = { title: "Administrar cursos" };
 
 export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
-  const { supabase } = await requireAdmin();
+  const { supabase, tenant } = await requireAdmin();
   const sp = await searchParams;
   const { data: courses } = await supabase
     .from("courses")
     .select("id, title, slug, published, lessons(count)")
+    .eq("tenant_id", tenant.id)
     .order("created_at", { ascending: false });
 
   return (

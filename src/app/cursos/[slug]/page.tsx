@@ -7,11 +7,12 @@ import { SetupNotice } from "@/components/setup-notice";
 export default async function CoursePage({ params }: PageProps<"/cursos/[slug]">) {
   const { slug } = await params;
   if (!isSupabaseConfigured()) return <SetupNotice />;
-  const { supabase, user } = await getCurrentUser();
+  const { supabase, user, tenant } = await getCurrentUser();
 
   const { data: course } = await supabase
     .from("courses")
     .select("id, title, summary, description, image_url")
+    .eq("tenant_id", tenant.id)
     .eq("slug", slug)
     .maybeSingle();
   if (!course) notFound();

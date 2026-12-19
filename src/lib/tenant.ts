@@ -1,0 +1,96 @@
+import { cache } from "react";
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+export type Tenant = {
+  id: string;
+  slug: string;
+  name: string;
+  hero_title: string;
+  hero_subtitle: string;
+  logo_url: string | null;
+  color_from: string;
+  color_to: string;
+  cert_prefix: string;
+  active: boolean;
+};
+
+const TENANT_FIELDS =
+  "id, slug, name, hero_title, hero_subtitle, logo_url, color_from, color_to, cert_prefix, active";
+
+// Empresa que se muestra cuando la dirección no corresponde a ninguna otra (localhost, vistas previas, etc.)
+export const DEFAULT_TENANT_SLUG = process.env.DEFAULT_TENANT_SLUG || "tecnosecurity";
+
+const FALLBACK: Tenant = {
+  id: "",
+  slug: DEFAULT_TENANT_SLUG,
+  name: "TecnoSecurity",
+  hero_title: "Aprende habilidades que las empresas necesitan, con un certificado que se puede comprobar.",
+  hero_subtitle: "Lecciones prácticas, clases en vivo y certificados con código QR verificable.",
+  logo_url: "/logo.png",
+  color_from: "#0466b1",
+  color_to: "#019a40",
+  cert_prefix: "TS",
+  active: true,
+};
+
+/** Dirección pública del sitio que se está visitando, por ejemplo https://cursos.acme.com */
+export const currentOrigin = cache(async () => {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  if (!host) {
+    const url = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+    return url.replace(/\/$/, "");
+  }
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto.split(",")[0]}://${host.split(",")[0].trim()}`;
+});
+
+async function currentHost() {
+  const h = await headers();
+  const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "").split(",")[0].trim();
+  return host.toLowerCase().replace(/:\d+$/, "");
+}
+
+/**
+ * Empresa del sitio que se está visitando. Se busca así:
+ * 1. Dominio registrado en tenant_domains (cursos.acme.com, acme-cursos.vercel.app…)
+ * 2. Subdominio de ROOT_DOMAIN (acme.tudominio.com → empresa "acme")
+ * 3. Si no coincide nada, la empresa principal (DEFAULT_TENANT_SLUG)
+ */
+export const getTenant = cache(async (): Promise<Tenant> => {
+  const supabase = await createClient();
+  const host = await currentHost();
+
+  if (host) {
+    const { data: byDomain } = await supabase
+      .from("tenant_domains")
+      .select(`tenants(${TENANT_FIELDS})`)
+      .eq("domain", host)
+      .maybeSingle();
+    const found = (byDomain?.tenants ?? null) as unknown as Tenant | null;
+    if (found) {
+      if (!found.active) notFound();
+      return found;
+    }
+
+    const root = process.env.ROOT_DOMAIN?.toLowerCase();
+    if (root && host.endsWith(`.${root}`)) {
+      const sub = host.slice(0, -(root.length + 1));
+      if (sub && sub !== "www" && !sub.includes(".")) {
+        const { data } = await supabase.from("tenants").select(TENANT_FIELDS).eq("slug", sub).maybeSingle<Tenant>();
+        if (data?.active) return data;
+        notFound();
+      }
+    }
+  }
+
+  const { data } = await supabase
+    .from("tenants")
+    .select(TENANT_FIELDS)
+    .eq("slug", DEFAULT_TENANT_SLUG)
+    .maybeSingle<Tenant>();
+  // Si aún no se ejecutó supabase/multiempresa.sql, el sitio sigue mostrándose con la marca por defecto.
+  return data ?? FALLBACK;
+});

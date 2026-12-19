@@ -1,26 +1,29 @@
-import Image from "next/image";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { signOut } from "@/app/login/actions";
 
 export async function Header() {
-  const { user, profile } = isSupabaseConfigured()
-    ? await getCurrentUser()
-    : { user: null, profile: null };
+  const ctx = isSupabaseConfigured() ? await getCurrentUser() : null;
+  const tenant = ctx?.tenant;
+  const name = tenant?.name ?? "TecnoSecurity";
+  const logo = tenant ? tenant.logo_url : "/logo.png";
 
   return (
     <header className="border-b border-slate-200 bg-white text-slate-800">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
         <Link href="/" className="flex items-center gap-2 text-lg font-bold">
-          <Image src="/logo.png" alt="" width={40} height={40} className="h-10 w-10" priority />
-          <span className="text-brand-gradient text-xl font-extrabold">TecnoSecurity</span>
+          {logo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logo} alt="" width={40} height={40} className="h-10 w-10 object-contain" />
+          )}
+          <span className="text-brand-gradient text-xl font-extrabold">{name}</span>
         </Link>
         <nav className="flex items-center gap-4 text-sm">
           <Link href="/#cursos" className="hover:text-brand-600">Cursos</Link>
           <Link href="/verificar" className="hover:text-brand-600">Verificar</Link>
-          {profile?.is_admin && <Link href="/admin" className="hover:text-brand-600">Administrar</Link>}
-          {user ? (
+          {ctx?.isTenantAdmin && <Link href="/admin" className="hover:text-brand-600">Administrar</Link>}
+          {ctx?.user ? (
             <>
               <Link href="/mi-cuenta" className="hover:text-brand-600">Mi cuenta</Link>
               <form action={signOut}>

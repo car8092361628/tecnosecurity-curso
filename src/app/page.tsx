@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/setup-notice";
+import { getTenant, type Tenant } from "@/lib/tenant";
 
 type CourseCard = { slug: string; title: string; summary: string; image_url: string | null };
 
@@ -13,11 +14,14 @@ const FEATURES = [
 
 export default async function Home() {
   let courses: CourseCard[] = [];
+  let tenant: Tenant | null = null;
   if (isSupabaseConfigured()) {
     const supabase = await createClient();
+    tenant = await getTenant();
     const { data } = await supabase
       .from("courses")
       .select("slug, title, summary, image_url")
+      .eq("tenant_id", tenant.id)
       .eq("published", true)
       .order("created_at", { ascending: false });
     courses = data ?? [];
@@ -27,13 +31,13 @@ export default async function Home() {
     <>
       <section className="bg-brand-gradient pb-20 pt-16 text-white">
         <div className="mx-auto max-w-6xl px-4">
-          <p className="font-semibold text-white/80">Cursos de tecnología y seguridad</p>
+          <p className="font-semibold text-white/80">Cursos de {tenant?.name ?? "TecnoSecurity"}</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-extrabold leading-tight md:text-5xl">
-            Aprende habilidades que las empresas necesitan, con un certificado que se puede comprobar.
+            {tenant?.hero_title || "Aprende habilidades que las empresas necesitan, con un certificado que se puede comprobar."}
           </h1>
-          <p className="mt-5 max-w-2xl text-lg text-white/85">
-            Lecciones prácticas, clases en vivo y certificados con código QR verificable.
-          </p>
+          {(tenant?.hero_subtitle ?? "") && (
+            <p className="mt-5 max-w-2xl text-lg text-white/85">{tenant?.hero_subtitle}</p>
+          )}
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="#cursos" className="btn-light">Ver cursos</Link>
             <Link href="/verificar" className="rounded-lg border border-white/30 px-4 py-2 font-semibold hover:bg-white/10">

@@ -1,12 +1,13 @@
 @import "tailwindcss";
 
-/* Paleta tomada del logo: azul -> verde azulado -> verde, sobre blanco y gris claro */
-@theme {
-  --color-brand-50: #eaf3fb;
-  --color-brand-100: #cfe3f5;
-  --color-brand-500: #0a7fc4;
-  --color-brand-600: #0466b1;
-  --color-brand-700: #034f8a;
+/* Cada empresa define dos colores (--brand-from y --brand-to, en el <body>); el resto se deriva de ellos.
+   Por defecto, la paleta de TecnoSecurity: azul -> verde. */
+@theme inline {
+  --color-brand-50: color-mix(in srgb, var(--brand-from, #0466b1) 8%, white);
+  --color-brand-100: color-mix(in srgb, var(--brand-from, #0466b1) 20%, white);
+  --color-brand-500: color-mix(in srgb, var(--brand-from, #0466b1) 85%, white);
+  --color-brand-600: var(--brand-from, #0466b1);
+  --color-brand-700: color-mix(in srgb, var(--brand-from, #0466b1) 78%, black);
   --color-teal-brand: #009a8e;
   --color-green-brand: #019a40;
   --color-ink-900: #0f2a44;
@@ -17,16 +18,16 @@ body {
 }
 
 .bg-brand-gradient {
-  background-image: linear-gradient(120deg, #0466b1 0%, #007392 45%, #009a8e 70%, #019a40 100%);
+  background-image: linear-gradient(120deg, var(--brand-from, #0466b1) 0%, var(--brand-to, #019a40) 100%);
 }
 .text-brand-gradient {
   @apply bg-clip-text text-transparent;
-  background-image: linear-gradient(90deg, #0466b1, #009a8e, #019a40);
+  background-image: linear-gradient(90deg, var(--brand-from, #0466b1), var(--brand-to, #019a40));
 }
 
 .btn {
   @apply inline-flex items-center justify-center rounded-lg px-4 py-2 font-semibold text-white shadow-sm transition hover:brightness-110 disabled:opacity-50;
-  background-image: linear-gradient(90deg, #0466b1, #019a40);
+  background-image: linear-gradient(90deg, var(--brand-from, #0466b1), var(--brand-to, #019a40));
 }
 .btn-secondary {
   @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-800 transition hover:bg-slate-50;

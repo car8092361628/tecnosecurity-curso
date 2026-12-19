@@ -3,10 +3,10 @@ import { randomInt } from "node:crypto";
 // Sin letras ni números que se confundan (0/O, 1/I/L)
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
-export function generateCertificateCode() {
+export function generateCertificateCode(prefix = "TS") {
   const part = () =>
     Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
-  return `TS-${part()}-${part()}`;
+  return `${prefix}-${part()}-${part()}`;
 }
 
 export function normalizeCode(code: string) {
@@ -37,15 +37,9 @@ export const MODALITY_LABEL: Record<string, string> = {
   "teorico-practico": "Teórico-práctico",
 };
 
-export function siteUrl() {
-  // En Vercel se usa automáticamente el dominio de producción si no se definió NEXT_PUBLIC_SITE_URL.
-  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  const url = process.env.NEXT_PUBLIC_SITE_URL || (vercel ? `https://${vercel}` : "http://localhost:3000");
-  return url.replace(/\/$/, "");
-}
-
-export function verifyUrl(code: string) {
-  return `${siteUrl()}/verificar/${encodeURIComponent(code)}`;
+/** Enlace de verificación en el sitio de la empresa que emitió el certificado. */
+export function verifyUrl(origin: string, code: string) {
+  return `${origin}/verificar/${encodeURIComponent(code)}`;
 }
 
 export function formatDate(date: string) {
