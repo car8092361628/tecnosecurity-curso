@@ -135,5 +135,14 @@ returns table (
 $$;
 grant execute on function public.verify_certificate(text) to anon, authenticated;
 
+-- Permisos para la API de Supabase (los proyectos nuevos no los dan automáticamente).
+-- La seguridad por filas de arriba sigue limitando qué puede ver o cambiar cada usuario.
+grant usage on schema public to anon, authenticated;
+grant select on public.courses, public.lessons to anon;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
+
 -- Para hacerte administrador después de registrarte:
--- update public.profiles set is_admin = true where id = (select id from auth.users where email = 'TU-CORREO');
+-- insert into public.profiles (id, is_admin)
+--   select id, true from auth.users where lower(email) = 'TU-CORREO'
+--   on conflict (id) do update set is_admin = true;

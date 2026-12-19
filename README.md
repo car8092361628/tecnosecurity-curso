@@ -35,8 +35,9 @@ Plataforma propia para publicar cursos de tecnología y seguridad, con lecciones
 5. Abre http://localhost:3000, regístrate y conviértete en administrador ejecutando en el SQL Editor:
 
    ```sql
-   update public.profiles set is_admin = true
-   where id = (select id from auth.users where email = 'TU-CORREO');
+   insert into public.profiles (id, is_admin)
+   select id, true from auth.users where lower(email) = 'TU-CORREO'
+   on conflict (id) do update set is_admin = true;
    ```
 
 6. Entra a **Administrar** para crear tu primer curso.
