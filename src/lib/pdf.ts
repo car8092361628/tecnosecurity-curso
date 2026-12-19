@@ -1,6 +1,7 @@
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type RGB } from "pdf-lib";
 import QRCode from "qrcode";
 import { MODALITY_LABEL, formatDate, verifyUrl } from "@/lib/certificates";
+import { LOGO_JPEG_BASE64 } from "@/lib/logo-data";
 
 export type CertificateData = {
   code: string;
@@ -21,14 +22,26 @@ export async function renderCertificatePdf(cert: CertificateData) {
   const { width, height } = page.getSize();
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
-  const ink = rgb(0.043, 0.071, 0.125);
-  const brand = rgb(0.02, 0.588, 0.412);
+  const ink = rgb(0.059, 0.165, 0.267);
+  const blue = rgb(0.016, 0.4, 0.694);
+  const teal = rgb(0, 0.604, 0.557);
+  const green = rgb(0.004, 0.604, 0.251);
+  const brand = blue;
   const gray = rgb(0.4, 0.45, 0.5);
 
   page.drawRectangle({ x: 0, y: 0, width, height, color: rgb(1, 1, 1) });
-  page.drawRectangle({ x: 0, y: height - 90, width, height: 90, color: ink });
-  page.drawRectangle({ x: 0, y: height - 96, width, height: 6, color: brand });
-  page.drawText("TecnoSecurity", { x: 50, y: height - 58, size: 28, font: bold, color: rgb(1, 1, 1) });
+  // Franja superior con degradado azul -> verde (como el logo)
+  const steps = 60;
+  for (let i = 0; i < steps; i++) {
+    const t = i / (steps - 1);
+    const [a, b, u] = t < 0.5 ? [blue, teal, t * 2] : [teal, green, (t - 0.5) * 2];
+    const mix = (k: "red" | "green" | "blue") => (a as RGB)[k] + ((b as RGB)[k] - (a as RGB)[k]) * u;
+    page.drawRectangle({ x: (width / steps) * i, y: height - 12, width: width / steps + 1, height: 12, color: rgb(mix("red"), mix("green"), mix("blue")) });
+    page.drawRectangle({ x: (width / steps) * i, y: 0, width: width / steps + 1, height: 6, color: rgb(mix("red"), mix("green"), mix("blue")) });
+  }
+  const logo = await pdf.embedJpg(Buffer.from(LOGO_JPEG_BASE64, "base64"));
+  page.drawImage(logo, { x: 50, y: height - 92, width: 62, height: 62 });
+  page.drawText("TecnoSecurity", { x: 124, y: height - 70, size: 26, font: bold, color: blue });
 
   const center = (text: string, y: number, size: number, font = regular, color = ink) => {
     const w = font.widthOfTextAtSize(text, size);

@@ -1,25 +1,38 @@
 @import "tailwindcss";
 
+/* Paleta tomada del logo: azul -> verde azulado -> verde, sobre blanco y gris claro */
 @theme {
-  --color-brand-50: #eefbf6;
-  --color-brand-100: #d5f5e8;
-  --color-brand-500: #10b981;
-  --color-brand-600: #059669;
-  --color-brand-700: #047857;
-  --color-ink-900: #0b1220;
-  --color-ink-800: #111a2e;
-  --color-ink-700: #1c2742;
+  --color-brand-50: #eaf3fb;
+  --color-brand-100: #cfe3f5;
+  --color-brand-500: #0a7fc4;
+  --color-brand-600: #0466b1;
+  --color-brand-700: #034f8a;
+  --color-teal-brand: #009a8e;
+  --color-green-brand: #019a40;
+  --color-ink-900: #0f2a44;
 }
 
 body {
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
+.bg-brand-gradient {
+  background-image: linear-gradient(120deg, #0466b1 0%, #007392 45%, #009a8e 70%, #019a40 100%);
+}
+.text-brand-gradient {
+  @apply bg-clip-text text-transparent;
+  background-image: linear-gradient(90deg, #0466b1, #009a8e, #019a40);
+}
+
 .btn {
-  @apply inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50;
+  @apply inline-flex items-center justify-center rounded-lg px-4 py-2 font-semibold text-white shadow-sm transition hover:brightness-110 disabled:opacity-50;
+  background-image: linear-gradient(90deg, #0466b1, #019a40);
 }
 .btn-secondary {
   @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-800 transition hover:bg-slate-50;
+}
+.btn-light {
+  @apply inline-flex items-center justify-center rounded-lg bg-white px-4 py-2 font-semibold text-brand-700 transition hover:bg-brand-50;
 }
 .input {
   @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100;

@@ -25,17 +25,17 @@ export default async function Home() {
 
   return (
     <>
-      <section className="bg-ink-900 pb-20 pt-16 text-white">
+      <section className="bg-brand-gradient pb-20 pt-16 text-white">
         <div className="mx-auto max-w-6xl px-4">
-          <p className="font-semibold text-brand-500">Cursos de tecnología y seguridad</p>
+          <p className="font-semibold text-white/80">Cursos de tecnología y seguridad</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-extrabold leading-tight md:text-5xl">
             Aprende habilidades que las empresas necesitan, con un certificado que se puede comprobar.
           </h1>
-          <p className="mt-5 max-w-2xl text-lg text-slate-300">
+          <p className="mt-5 max-w-2xl text-lg text-white/85">
             Lecciones prácticas, clases en vivo y certificados con código QR verificable.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="#cursos" className="btn">Ver cursos</Link>
+            <Link href="#cursos" className="btn-light">Ver cursos</Link>
             <Link href="/verificar" className="rounded-lg border border-white/30 px-4 py-2 font-semibold hover:bg-white/10">
               Verificar un certificado
             </Link>
@@ -62,7 +62,7 @@ export default async function Home() {
           <div className="mt-8 grid gap-6 md:grid-cols-3">
             {courses.map((c) => (
               <Link key={c.slug} href={`/cursos/${c.slug}`} className="card group overflow-hidden p-0 transition hover:shadow-md">
-                <div className="aspect-video bg-gradient-to-br from-ink-700 to-brand-700">
+                <div className="aspect-video bg-brand-gradient">
                   {c.image_url && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={c.image_url} alt="" className="h-full w-full object-cover" />
@@ -82,9 +82,9 @@ export default async function Home() {
         <div className="mx-auto max-w-6xl px-4">
           <h2 className="text-3xl font-bold">¿Cómo funciona el certificado?</h2>
           <div className="mt-8 grid gap-6 md:grid-cols-3">
-            <div><p className="text-4xl font-extrabold text-brand-600">1</p><h3 className="mt-2 font-bold">Completa el curso</h3><p className="text-sm text-slate-600">Ve las lecciones y realiza las actividades.</p></div>
-            <div><p className="text-4xl font-extrabold text-brand-600">2</p><h3 className="mt-2 font-bold">Recibe tu código</h3><p className="text-sm text-slate-600">Tu certificado tiene un código único y un QR.</p></div>
-            <div><p className="text-4xl font-extrabold text-brand-600">3</p><h3 className="mt-2 font-bold">Compártelo</h3><p className="text-sm text-slate-600">Descárgalo en PDF y agrégalo a LinkedIn. Cualquiera puede verificarlo.</p></div>
+            <div><p className="text-4xl font-extrabold text-brand-gradient">1</p><h3 className="mt-2 font-bold">Completa el curso</h3><p className="text-sm text-slate-600">Ve las lecciones y realiza las actividades.</p></div>
+            <div><p className="text-4xl font-extrabold text-brand-gradient">2</p><h3 className="mt-2 font-bold">Recibe tu código</h3><p className="text-sm text-slate-600">Tu certificado tiene un código único y un QR.</p></div>
+            <div><p className="text-4xl font-extrabold text-brand-gradient">3</p><h3 className="mt-2 font-bold">Compártelo</h3><p className="text-sm text-slate-600">Descárgalo en PDF y agrégalo a LinkedIn. Cualquiera puede verificarlo.</p></div>
           </div>
         </div>
       </section>

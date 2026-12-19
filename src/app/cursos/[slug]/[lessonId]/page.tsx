@@ -58,7 +58,7 @@ export default async function LessonPage({ params }: PageProps<"/cursos/[slug]/[
       </div>
       <aside className="card h-fit">
         <p className="text-sm text-slate-500">Avance: {done.size} de {lessons.length}</p>
-        <div className="mt-2 h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-brand-500" style={{ width: `${(done.size / lessons.length) * 100}%` }} /></div>
+        <div className="mt-2 h-2 rounded-full bg-slate-100"><div className="bg-brand-gradient h-2 rounded-full" style={{ width: `${(done.size / lessons.length) * 100}%` }} /></div>
         <ol className="mt-4 space-y-2 text-sm">
           {lessons.map((l, i) => (
             <li key={l.id}>

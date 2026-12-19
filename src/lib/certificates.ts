@@ -38,7 +38,10 @@ export const MODALITY_LABEL: Record<string, string> = {
 };
 
 export function siteUrl() {
-  return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  // En Vercel se usa automáticamente el dominio de producción si no se definió NEXT_PUBLIC_SITE_URL.
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const url = process.env.NEXT_PUBLIC_SITE_URL || (vercel ? `https://${vercel}` : "http://localhost:3000");
+  return url.replace(/\/$/, "");
 }
 
 export function verifyUrl(code: string) {
