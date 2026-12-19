@@ -1,0 +1,44 @@
+import Link from "next/link";
+import { requireAdmin } from "@/lib/auth";
+import { createCourse } from "./actions";
+
+export const metadata = { title: "Administrar cursos" };
+
+export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
+  const { supabase } = await requireAdmin();
+  const sp = await searchParams;
+  const { data: courses } = await supabase
+    .from("courses")
+    .select("id, title, slug, published, lessons(count)")
+    .order("created_at", { ascending: false });
+
+  return (
+    <div className="grid gap-8 md:grid-cols-[2fr_1fr]">
+      <div>
+        <h1 className="text-2xl font-bold">Cursos</h1>
+        {typeof sp.error === "string" && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{sp.error}</p>}
+        <ul className="mt-4 space-y-3">
+          {(courses ?? []).map((c) => (
+            <li key={c.id} className="card flex items-center justify-between">
+              <div>
+                <Link href={`/admin/cursos/${c.id}`} className="font-bold hover:text-brand-700">{c.title}</Link>
+                <p className="text-sm text-slate-500">/{c.slug} · {(c.lessons as unknown as { count: number }[])[0]?.count ?? 0} lecciones</p>
+              </div>
+              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${c.published ? "bg-brand-100 text-brand-700" : "bg-slate-100 text-slate-600"}`}>
+                {c.published ? "Publicado" : "Borrador"}
+              </span>
+            </li>
+          ))}
+          {!courses?.length && <li className="text-slate-500">Todavía no hay cursos. Crea el primero.</li>}
+        </ul>
+      </div>
+      <form action={createCourse} className="card h-fit space-y-3">
+        <h2 className="font-bold">Nuevo curso</h2>
+        <div><label className="label" htmlFor="title">Título</label><input className="input" id="title" name="title" required /></div>
+        <div><label className="label" htmlFor="slug">Dirección (opcional)</label><input className="input" id="slug" name="slug" placeholder="hacking-etico-basico" /></div>
+        <div><label className="label" htmlFor="summary">Resumen corto</label><textarea className="input" id="summary" name="summary" rows={3} /></div>
+        <button className="btn w-full">Crear curso</button>
+      </form>
+    </div>
+  );
+}
