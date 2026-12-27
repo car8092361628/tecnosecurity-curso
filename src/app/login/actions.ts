@@ -23,7 +23,9 @@ export async function signIn(formData: FormData) {
 export async function signUp(formData: FormData) {
   const supabase = await createClient();
   const tenant = await getTenant();
-  const next = safeNext(formData.get("next"));
+  const role = String(formData.get("role") ?? "alumno");
+  // Instructor y empresa siguen a su solicitud; el alumno vuelve a donde estaba.
+  const next = role === "instructor" || role === "empresa" ? `/registro/${role}` : safeNext(formData.get("next"));
   const { data, error } = await supabase.auth.signUp({
     email: String(formData.get("email") ?? ""),
     password: String(formData.get("password") ?? ""),
@@ -34,11 +36,16 @@ export async function signUp(formData: FormData) {
         // El alumno queda inscrito en la empresa del sitio donde se registró.
         tenant_id: tenant.id,
       },
-      emailRedirectTo: `${await currentOrigin()}/login`,
+      emailRedirectTo: `${await currentOrigin()}/login?next=${encodeURIComponent(next)}`,
     },
   });
-  if (error) redirect(`/login?mode=registro&error=${encodeURIComponent(error.message)}`);
-  if (!data.session) redirect(`/login?info=${encodeURIComponent("Revisa tu correo para confirmar la cuenta y luego entra.")}`);
+  if (error) redirect(`/login?mode=registro&role=${encodeURIComponent(role)}&error=${encodeURIComponent(error.message)}`);
+  if (!data.session) {
+    const info = next.startsWith("/registro/")
+      ? "Revisa tu correo para confirmar la cuenta. Luego entra y completa tu solicitud."
+      : "Revisa tu correo para confirmar la cuenta y luego entra.";
+    redirect(`/login?info=${encodeURIComponent(info)}&next=${encodeURIComponent(next)}`);
+  }
   redirect(next);
 }
 
