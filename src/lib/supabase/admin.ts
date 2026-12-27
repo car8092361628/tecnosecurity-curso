@@ -1,0 +1,16 @@
+import { createClient } from "@supabase/supabase-js";
+
+export function isAdminClientConfigured() {
+  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+}
+
+/**
+ * Cliente con la clave service_role: salta la seguridad por filas.
+ * Úsalo SOLO en el servidor y solo para registrar pagos ya verificados con PayPal.
+ */
+export function createAdminClient() {
+  if (typeof window !== "undefined") throw new Error("createAdminClient solo se usa en el servidor");
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}

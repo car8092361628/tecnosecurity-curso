@@ -6,8 +6,10 @@ import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/setup-notice";
 import { Stars } from "@/components/stars";
 import { toEmbedUrl } from "@/lib/video";
-import { formatMinutes, KIND_ICON, KIND_LABEL, orderCurriculum, type LessonKind } from "@/lib/curriculum";
+import { formatMinutes, KIND_ICON, KIND_LABEL, orderCurriculum, type SyllabusRow } from "@/lib/curriculum";
 import { enroll, saveReview, deleteReview } from "./actions";
+import { PayPalCheckout } from "@/components/paypal-checkout";
+import { formatPrice, isPayPalConfigured } from "@/lib/paypal";
 import { tenantCourses } from "@/lib/tenant-courses";
 
 const LEVEL: Record<string, string> = { principiante: "Principiante", intermedio: "Intermedio", avanzado: "Avanzado", todos: "Todos los niveles" };
@@ -56,11 +58,13 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
 
   const { data: course } = await supabase
     .from("courses")
-    .select("id, tenant_id, title, summary, description, image_url, instructor_id, published, level, language, estimated_hours, what_you_learn, requirements, promo_video_url, categories(name, slug)")
+    .select("id, tenant_id, title, summary, description, image_url, instructor_id, published, level, language, estimated_hours, what_you_learn, requirements, promo_video_url, price_cents, currency, categories(name, slug)")
     .in("id", ids)
     .eq("slug", slug)
     .maybeSingle();
   if (!course) notFound();
+  // Los cursos que la empresa tiene con licencia son gratis para sus miembros: el precio solo aplica en la empresa dueña.
+  if (course.tenant_id !== tenant.id) course.price_cents = 0;
 
   const { data: instructor } = course.instructor_id
     ? await supabase
@@ -73,14 +77,10 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
     : { data: null };
 
   const [{ data: lessonRows }, { data: sectionRows }] = await Promise.all([
-    supabase
-      .from("lessons")
-      .select("id, title, position, section_id, kind, duration_minutes, is_preview")
-      .eq("course_id", course.id)
-      .returns<{ id: string; title: string; position: number; section_id: string | null; kind: LessonKind; duration_minutes: number | null; is_preview: boolean }[]>(),
+    supabase.rpc("course_syllabus", { p_course: course.id }),
     supabase.from("sections").select("id, title, position").eq("course_id", course.id),
   ]);
-  const { groups, flat: lessons } = orderCurriculum(sectionRows ?? [], lessonRows ?? []);
+  const { groups, flat: lessons } = orderCurriculum(sectionRows ?? [], (lessonRows ?? []) as SyllabusRow[]);
   const totalMinutes = lessons.reduce((sum, l) => sum + (l.duration_minutes ?? 0), 0);
 
   let done = new Set<string>();
@@ -133,6 +133,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
     stat?.students ? `${stat.students} ${stat.students === 1 ? "alumno" : "alumnos"}` : null,
   ].filter(Boolean);
   const startHref = first ? `/cursos/${slug}/${first.id}` : null;
+  const paypalClientId = isPayPalConfigured() ? process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID! : null;
 
   return (
     <div>
@@ -154,10 +155,21 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
             <p className="mt-4 text-sm text-white/90">Tu avance: {done.size} de {total} lecciones</p>
           )}
           <div className="mt-6">
+            {!enrolled && course.published && (
+              <p className="mb-3 text-3xl font-extrabold">{formatPrice(course.price_cents, course.currency)}</p>
+            )}
             {!user ? (
-              <Link href={`/login?next=/cursos/${slug}`} className="btn-light">Regístrate gratis para inscribirte</Link>
+              <Link href={`/login?next=/cursos/${slug}`} className="btn-light">
+                {course.price_cents > 0 ? "Inicia sesión para comprar" : "Regístrate gratis para inscribirte"}
+              </Link>
             ) : enrolled || !course.published ? (
               startHref && <Link href={startHref} className="btn-light">{done.size ? "Continuar" : "Empezar curso"}</Link>
+            ) : course.price_cents > 0 ? (
+              paypalClientId ? (
+                <div className="max-w-sm"><PayPalCheckout courseId={course.id} clientId={paypalClientId} /></div>
+              ) : (
+                <p className="rounded bg-white/15 px-3 py-2 text-sm">Las compras se habilitarán muy pronto.</p>
+              )
             ) : (
               <form action={enroll}>
                 <input type="hidden" name="slug" value={slug} />

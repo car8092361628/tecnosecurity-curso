@@ -4,7 +4,7 @@ import { SetupNotice } from "@/components/setup-notice";
 import { getTenant, type Tenant } from "@/lib/tenant";
 import { CourseCard, type CourseCardData } from "@/components/course-card";
 import { withCatalogData } from "@/lib/catalog";
-import { tenantCourses } from "@/lib/tenant-courses";
+import { tenantCourses, withLicensePrice } from "@/lib/tenant-courses";
 
 const FEATURES = [
   { title: "Clases grabadas y en vivo", text: "Aprende a tu ritmo con lecciones en video y únete a las sesiones en vivo cuando haya." },
@@ -22,12 +22,12 @@ export default async function Home() {
     const { ids } = await tenantCourses(supabase, tenant.id);
     const { data } = await supabase
       .from("courses")
-      .select("id, slug, title, summary, image_url, level, estimated_hours, instructor_id")
+      .select("id, tenant_id, slug, title, summary, image_url, level, estimated_hours, instructor_id, price_cents")
       .in("id", ids)
       .eq("published", true)
       .order("created_at", { ascending: false })
       .limit(6);
-    courses = await withCatalogData(supabase, tenant.id, data ?? []);
+    courses = await withCatalogData(supabase, tenant.id, withLicensePrice(data ?? [], tenant.id));
   }
 
   return (

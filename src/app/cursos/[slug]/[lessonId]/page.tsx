@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { toEmbedUrl } from "@/lib/video";
-import { KIND_ICON, KIND_LABEL, orderCurriculum, type LessonKind } from "@/lib/curriculum";
+import { KIND_ICON, KIND_LABEL, orderCurriculum, type LessonKind, type SyllabusRow } from "@/lib/curriculum";
 import { LocalTime } from "@/components/local-time";
 import { tenantCourses } from "@/lib/tenant-courses";
 import { FileUpload } from "@/components/file-upload";
@@ -38,23 +38,24 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
   const { ids } = await tenantCourses(supabase, tenant.id);
   const { data: course } = await supabase.from("courses").select("id, title, published, sequential").in("id", ids).eq("slug", slug).maybeSingle();
   if (!course) notFound();
-  const [{ data: lessonRows }, { data: sections }, { data: enrollment }, { data: canEdit }] = await Promise.all([
+  const [{ data: syllabus }, { data: sections }, { data: enrollment }, { data: canEdit }, { data: lesson }] = await Promise.all([
+    supabase.rpc("course_syllabus", { p_course: course.id }),
+    supabase.from("sections").select("id, title, position").eq("course_id", course.id),
+    supabase.from("enrollments").select("course_id").eq("course_id", course.id).eq("user_id", user.id).maybeSingle(),
+    supabase.rpc("can_edit_course", { p_course: course.id }),
+    // El contenido solo llega si la base lo permite: inscrito, vista previa o quien edita el curso.
     supabase
       .from("lessons")
       .select("id, title, position, section_id, video_url, content, kind, file_path, file_name, duration_minutes, is_preview, live_at, due_at")
       .eq("course_id", course.id)
-      .returns<LessonFull[]>(),
-    supabase.from("sections").select("id, title, position").eq("course_id", course.id),
-    supabase.from("enrollments").select("course_id").eq("course_id", course.id).eq("user_id", user.id).maybeSingle(),
-    supabase.rpc("can_edit_course", { p_course: course.id }),
+      .eq("id", lessonId)
+      .maybeSingle<LessonFull>(),
   ]);
-  const { groups, flat: lessons } = orderCurriculum(sections ?? [], lessonRows ?? []);
+  const { groups, flat: lessons } = orderCurriculum(sections ?? [], (syllabus ?? []) as SyllabusRow[]);
   const index = lessons.findIndex((l) => l.id === lessonId);
   if (index < 0) notFound();
-  const lesson = lessons[index];
   const enrolled = !!enrollment;
-  // Sin inscripción solo se ven las lecciones de vista previa (o todo, si eres quien edita el curso).
-  if (!enrolled && !canEdit && !lesson.is_preview) redirect(`/cursos/${slug}?msg=${encodeURIComponent("Inscríbete gratis para ver esta lección.")}`);
+  if (!lesson) redirect(`/cursos/${slug}?msg=${encodeURIComponent("Inscríbete en el curso para ver esta lección.")}`);
   const canSeeAll = enrolled || !!canEdit;
 
   const { data: progress } = await supabase.from("progress").select("lesson_id").eq("user_id", user.id).in("lesson_id", lessons.map((l) => l.id));

@@ -19,6 +19,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         <Link href="/admin/alumnos" className="hover:text-brand-700">Alumnos</Link>
         <Link href="/admin/reportes" className="hover:text-brand-700">Informes</Link>
         <Link href="/admin/categorias" className="hover:text-brand-700">Categorías</Link>
+        <Link href="/admin/ventas" className="hover:text-brand-700">Ventas</Link>
         <Link href="/admin/certificados" className="hover:text-brand-700">Certificados</Link>
         <Link href="/admin/empresa" className="hover:text-brand-700">Mi empresa</Link>
         {profile?.is_super_admin && (

@@ -28,3 +28,6 @@ export function orderCurriculum<S extends SectionRow, L extends LessonRow>(secti
 }
 
 export const formatMinutes = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min` : ""}`.trim() : `${m} min`);
+
+/** Fila de la función course_syllabus: el temario sin el contenido de las lecciones. */
+export type SyllabusRow = { id: string; title: string; position: number; section_id: string | null; kind: LessonKind; duration_minutes: number | null; is_preview: boolean };
