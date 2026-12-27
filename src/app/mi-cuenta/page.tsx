@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { MODALITY_LABEL, certificateStatus, formatDate, verifyUrl } from "@/lib/certificates";
+import { tenantCourses } from "@/lib/tenant-courses";
 import { currentOrigin } from "@/lib/tenant";
 
 export const metadata = { title: "Mi cuenta" };
@@ -27,14 +28,16 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
   const { supabase, user, profile, tenant } = await requireUser("/mi-cuenta");
   const origin = await currentOrigin();
 
+  const { ids } = await tenantCourses(supabase, tenant.id);
+  const offered = new Set(ids);
   const { data: progress } = await supabase
     .from("progress")
-    .select("lesson_id, lessons(course_id, courses(slug, title, tenant_id))")
+    .select("lesson_id, lessons(course_id, courses(slug, title))")
     .eq("user_id", user.id);
   const courses = new Map<string, { slug: string; title: string; done: number }>();
-  for (const p of (progress ?? []) as unknown as { lessons: { courses: { slug: string; title: string; tenant_id: string } } | null }[]) {
+  for (const p of (progress ?? []) as unknown as { lessons: { course_id: string; courses: { slug: string; title: string } } | null }[]) {
     const c = p.lessons?.courses;
-    if (!c || c.tenant_id !== tenant.id) continue;
+    if (!c || !offered.has(p.lessons!.course_id)) continue;
     const entry = courses.get(c.slug) ?? { slug: c.slug, title: c.title, done: 0 };
     entry.done += 1;
     courses.set(c.slug, entry);
@@ -44,7 +47,6 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
     .from("certificates")
     .select("code, course_title, modality, issued_at, expires_at, revoked, last_name")
     .eq("user_id", user.id)
-    .eq("tenant_id", tenant.id)
     .order("issued_at", { ascending: false });
 
   return (

@@ -4,6 +4,7 @@ import { SetupNotice } from "@/components/setup-notice";
 import { getTenant, type Tenant } from "@/lib/tenant";
 import { CourseCard, type CourseCardData } from "@/components/course-card";
 import { withCatalogData } from "@/lib/catalog";
+import { tenantCourses } from "@/lib/tenant-courses";
 
 const FEATURES = [
   { title: "Clases grabadas y en vivo", text: "Aprende a tu ritmo con lecciones en video y únete a las sesiones en vivo cuando haya." },
@@ -18,10 +19,11 @@ export default async function Home() {
   if (isSupabaseConfigured()) {
     const supabase = await createClient();
     tenant = await getTenant();
+    const { ids } = await tenantCourses(supabase, tenant.id);
     const { data } = await supabase
       .from("courses")
       .select("id, slug, title, summary, image_url, level, estimated_hours, instructor_id")
-      .eq("tenant_id", tenant.id)
+      .in("id", ids)
       .eq("published", true)
       .order("created_at", { ascending: false })
       .limit(6);

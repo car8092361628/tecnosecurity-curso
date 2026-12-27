@@ -7,6 +7,7 @@ import { Stars } from "@/components/stars";
 import { toEmbedUrl } from "@/lib/video";
 import { formatMinutes, KIND_ICON, KIND_LABEL, orderCurriculum, type LessonKind } from "@/lib/curriculum";
 import { enroll, saveReview, deleteReview } from "./actions";
+import { tenantCourses } from "@/lib/tenant-courses";
 
 const LEVEL: Record<string, string> = { principiante: "Principiante", intermedio: "Intermedio", avanzado: "Avanzado", todos: "Todos los niveles" };
 const lines = (t: string | null) => (t ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
@@ -16,11 +17,12 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
   const { msg } = await searchParams;
   if (!isSupabaseConfigured()) return <SetupNotice />;
   const { supabase, user, tenant } = await getCurrentUser();
+  const { ids } = await tenantCourses(supabase, tenant.id);
 
   const { data: course } = await supabase
     .from("courses")
-    .select("id, title, summary, description, image_url, instructor_id, published, level, language, estimated_hours, what_you_learn, requirements, promo_video_url, categories(name, slug)")
-    .eq("tenant_id", tenant.id)
+    .select("id, tenant_id, title, summary, description, image_url, instructor_id, published, level, language, estimated_hours, what_you_learn, requirements, promo_video_url, categories(name, slug)")
+    .in("id", ids)
     .eq("slug", slug)
     .maybeSingle();
   if (!course) notFound();
@@ -29,7 +31,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
     ? await supabase
         .from("instructors")
         .select("slug, display_name, headline, photo_url, status")
-        .eq("tenant_id", tenant.id)
+        .eq("tenant_id", course.tenant_id)
         .eq("user_id", course.instructor_id)
         .eq("status", "approved")
         .maybeSingle()

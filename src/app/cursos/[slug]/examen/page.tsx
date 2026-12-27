@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { Countdown } from "./countdown";
+import { tenantCourses } from "@/lib/tenant-courses";
 import { startExam, submitExam } from "./actions";
 
 export const metadata = { title: "Examen" };
@@ -14,7 +15,8 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
   const sp = await searchParams;
   const { supabase, user, tenant } = await requireUser(`/cursos/${slug}/examen`);
 
-  const { data: course } = await supabase.from("courses").select("id, title").eq("tenant_id", tenant.id).eq("slug", slug).maybeSingle();
+  const { ids } = await tenantCourses(supabase, tenant.id);
+  const { data: course } = await supabase.from("courses").select("id, title").in("id", ids).eq("slug", slug).maybeSingle();
   if (!course) notFound();
   const { data: exam } = await supabase
     .from("exams")
