@@ -314,6 +314,9 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
           )}
         </aside>
       </div>
+      <p className="mt-10 text-center text-xs text-slate-400">
+        ¿Algo anda mal con este curso? <Link className="underline hover:text-slate-600" href={`/denunciar?tipo=curso&id=${course.id}`} rel="nofollow">Denunciar</Link>
+      </p>
     </div>
   );
 }

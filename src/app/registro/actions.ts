@@ -1,8 +1,11 @@
 "use server";
 
+import { createHash, randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { isEmailConfigured, sendEmail } from "@/lib/email";
+import { createAdminClient, isAdminClientConfigured } from "@/lib/supabase/admin";
 import { BUCKET, KIND_SLUG, kindFromSlug, normalizeId, type ApplicationKind, type FileKind } from "@/lib/registro";
 
 const str = (f: FormData, k: string, max: number) => String(f.get(k) ?? "").trim().slice(0, max);
@@ -100,4 +103,46 @@ export async function deleteDraft(formData: FormData) {
   if (!error && files?.length) await supabase.storage.from(BUCKET).remove(files.map((f) => f.path));
   revalidatePath(page(kind));
   redirect(page(kind));
+}
+
+/** Genera un código de 6 dígitos, lo guarda (solo su hash) y lo envía al correo de contacto. */
+export async function sendContactCode(formData: FormData) {
+  const kind = kindFromSlug(str(formData, "tipo", 20)) ?? "company";
+  const { user } = await requireUser(page(kind));
+  const id = str(formData, "id", 40);
+  const back = (q: string) => redirect(`${page(kind)}?${q}#verificar`);
+  if (!isAdminClientConfigured() || !isEmailConfigured()) back(`error=${encodeURIComponent("El envío de códigos aún no está configurado.")}`);
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const hash = createHash("sha256").update(`${code}:${id}`).digest("hex");
+  const { data, error } = await createAdminClient().rpc("store_contact_code", { p_application: id, p_user: user.id, p_hash: hash });
+  if (error) back(`error=${encodeURIComponent("No se pudo crear el código.")}`);
+  const result = String(data ?? "");
+  if (!result.startsWith("ok:")) back(`error=${encodeURIComponent(result)}`);
+  const email = result.slice(3);
+  const sent = await sendEmail(
+    email,
+    `Tu código de verificación: ${code}`,
+    `Hola:\n\nTu código para verificar este correo en el registro es: ${code}\n\nVence en 15 minutos. Si no lo pediste, ignora este mensaje.`,
+  );
+  if (sent.error) back(`error=${encodeURIComponent(sent.error)}`);
+  back(`ok=codigo`);
+}
+
+export async function verifyContactCode(formData: FormData) {
+  const kind = kindFromSlug(str(formData, "tipo", 20)) ?? "company";
+  const { supabase } = await requireUser(page(kind));
+  const { data, error } = await supabase.rpc("verify_contact_code", { p_application: str(formData, "id", 40), p_code: str(formData, "code", 20) });
+  if (error || data !== "ok") redirect(`${page(kind)}?error=${encodeURIComponent(error ? "No se pudo verificar." : String(data))}#verificar`);
+  revalidatePath(page(kind));
+  redirect(`${page(kind)}?ok=verificado#verificar`);
+}
+
+/** El dueño confirma una vez al año que sus datos siguen vigentes. */
+export async function confirmRevalidation(formData: FormData) {
+  const kind = kindFromSlug(str(formData, "tipo", 20)) ?? "company";
+  const { supabase } = await requireUser(page(kind));
+  const { data, error } = await supabase.rpc("confirm_revalidation", { p_application: str(formData, "id", 40) });
+  if (error || data !== "ok") redirect(`${page(kind)}?error=${encodeURIComponent(error ? "No se pudo revalidar." : String(data))}`);
+  revalidatePath(page(kind));
+  redirect(`${page(kind)}?ok=revalidado`);
 }

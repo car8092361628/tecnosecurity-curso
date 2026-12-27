@@ -70,7 +70,7 @@ export const STATUS_CLASS: Record<ApplicationStatus, string> = {
   suspended: "bg-slate-800 text-white",
 };
 
-export const EVENT_LABEL: Record<string, string> = { created: "Creada", ...STATUS_LABEL };
+export const EVENT_LABEL: Record<string, string> = { created: "Creada", revalidated: "Datos revalidados", ...STATUS_LABEL };
 
 export const COUNTRIES: [string, string][] = [
   ["BO", "Bolivia"],

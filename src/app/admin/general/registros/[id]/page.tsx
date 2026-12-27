@@ -7,6 +7,7 @@ import {
   type Application, type ApplicationEvent, type ApplicationFile,
 } from "@/lib/registro";
 import { ACADEMIC_BUCKET, ACADEMIC_FIELDS, KIND_TITLE, daysToExpire, recordSummary, type AcademicRecord } from "@/lib/academico";
+import { daysUntil, getApplicationExtra } from "@/lib/validaciones";
 import { reviewApplication, saveChecks, setAcademicVerified } from "../actions";
 
 export const metadata = { title: "Revisar solicitud" };
@@ -50,6 +51,8 @@ export default async function ReviewApplicationPage({ params, searchParams }: Pa
   const { data: appData } = await supabase.from("applications").select(APPLICATION_FIELDS).eq("id", id).maybeSingle<Application>();
   if (!appData) notFound();
   const a = appData;
+  const extra = await getApplicationExtra(supabase, id);
+  const revalidateIn = daysUntil(extra?.revalidate_by ?? null);
 
   const [{ data: filesData }, { data: eventsData }, { data: problems }, { data: applicant }, { data: tenant }] = await Promise.all([
     supabase.from("application_files").select("id, kind, path, name, created_at").eq("application_id", id).order("created_at"),
@@ -124,7 +127,19 @@ export default async function ReviewApplicationPage({ params, searchParams }: Pa
                 </>
               )}
               <Field label="Correo de contacto" value={<>{a.contact_email}{a.kind === "company" && isFreeEmail(a.contact_email) && <span className="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-900">gratuito</span>}</>} />
-              <Field label="Teléfono" value={a.phone} />
+              <Field label="Teléfono" value={<>{a.phone} <span className="text-xs text-slate-500">(confírmalo por llamada o WhatsApp)</span></>} />
+              {extra && (
+                <Field
+                  label="Correo verificado"
+                  value={extra.email_verified_at ? <span className="text-brand-700">Sí, con código</span> : <span className="text-amber-700">No</span>}
+                />
+              )}
+              {extra?.revalidate_by && a.status === "approved" && (
+                <Field
+                  label="Revalidación anual"
+                  value={<>{extra.revalidate_by}{revalidateIn !== null && revalidateIn < 0 && <span className="ml-1 text-red-700">(vencida)</span>}</>}
+                />
+              )}
               <Field label="Términos" value={a.terms_accepted ? "Aceptados" : "No"} />
               {a.kind === "instructor" && <Field label="Derechos de autor" value={a.copyright_accepted ? "Declaración aceptada" : "No"} />}
               {tenant && <Field label={a.kind === "company" ? "Empresa creada" : "Enseña en"} value={`${tenant.name} (${tenant.slug})`} />}
@@ -217,7 +232,7 @@ export default async function ReviewApplicationPage({ params, searchParams }: Pa
             <h3 className="mb-3 font-bold">Lista de control</h3>
             <form action={saveChecks} className="space-y-2 text-sm">
               <input type="hidden" name="id" value={a.id} />
-              <label className="flex items-start gap-2"><input type="checkbox" name="check_identity" defaultChecked={a.check_identity} className="mt-1" /><span>La identificación existe y coincide con el documento y la selfie</span></label>
+              <label className="flex items-start gap-2"><input type="checkbox" name="check_identity" defaultChecked={a.check_identity} className="mt-1" /><span>La identificación existe y coincide con el documento y la selfie, y el teléfono se confirmó por llamada o WhatsApp</span></label>
               <label className="flex items-start gap-2"><input type="checkbox" name="check_documents" defaultChecked={a.check_documents} className="mt-1" /><span>Los documentos se leen bien y son válidos</span></label>
               <label className="flex items-start gap-2"><input type="checkbox" name="check_academic" defaultChecked={a.check_academic} className="mt-1" /><span>{a.kind === "instructor" ? "La formación y la lección de muestra son adecuadas" : "Datos de facturación revisados"}</span></label>
               <button className="btn-secondary w-full">Guardar lista</button>
