@@ -51,7 +51,8 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/empres
             {tenant.name} te da un espacio con tu marca, cursos listos para usar, seguimiento del avance y certificados que se pueden verificar.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <a href="#contacto" className="btn-light">Solicitar una demostración</a>
+            <Link href="/registro/empresa" className="btn-light">Registrar mi empresa</Link>
+            <a href="#contacto" className="rounded-lg px-4 py-2 font-semibold text-white ring-1 ring-white/60 hover:bg-white/10">Solicitar una demostración</a>
             <Link href="/cursos" className="rounded-lg px-4 py-2 font-semibold text-white ring-1 ring-white/60 hover:bg-white/10">Ver el catálogo</Link>
           </div>
         </div>

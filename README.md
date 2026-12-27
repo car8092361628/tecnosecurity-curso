@@ -23,7 +23,7 @@ Plataforma propia para publicar cursos de tecnología y seguridad, con lecciones
 ## Cómo ponerla en marcha
 
 1. Crea un proyecto gratis en [supabase.com](https://supabase.com).
-2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) luego con [`supabase/instructores.sql`](supabase/instructores.sql) luego con [`supabase/catalogo.sql`](supabase/catalogo.sql) luego con [`supabase/creador.sql`](supabase/creador.sql) (este también crea el bucket privado `course-files` en Storage) luego con [`supabase/empresas.sql`](supabase/empresas.sql) luego con [`supabase/evaluacion.sql`](supabase/evaluacion.sql) (crea también el bucket privado `submissions` para las entregas) luego con [`supabase/panel.sql`](supabase/panel.sql) luego con [`supabase/cobros.sql`](supabase/cobros.sql) luego con [`supabase/contacto.sql`](supabase/contacto.sql) (solicitudes de la página para empresas) y por último con [`supabase/mejoras.sql`](supabase/mejoras.sql) (índices y ajustes de rendimiento; conviene volver a ejecutarlo después de cada SQL nuevo). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`. Opcional: [`supabase/curso-ejemplo.sql`](supabase/curso-ejemplo.sql) crea un curso gratis de muestra ("Ciberseguridad básica para el trabajo", 7 lecciones y examen) para probar todo el recorrido del alumno.
+2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) luego con [`supabase/instructores.sql`](supabase/instructores.sql) luego con [`supabase/catalogo.sql`](supabase/catalogo.sql) luego con [`supabase/creador.sql`](supabase/creador.sql) (este también crea el bucket privado `course-files` en Storage) luego con [`supabase/empresas.sql`](supabase/empresas.sql) luego con [`supabase/evaluacion.sql`](supabase/evaluacion.sql) (crea también el bucket privado `submissions` para las entregas) luego con [`supabase/panel.sql`](supabase/panel.sql) luego con [`supabase/cobros.sql`](supabase/cobros.sql) luego con [`supabase/contacto.sql`](supabase/contacto.sql) (solicitudes de la página para empresas) luego con [`supabase/registro.sql`](supabase/registro.sql) (registro y validación de empresas e instructores; crea el bucket privado `application-files`) y por último con [`supabase/mejoras.sql`](supabase/mejoras.sql) (índices y ajustes de rendimiento; conviene volver a ejecutarlo después de cada SQL nuevo). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`. Opcional: [`supabase/curso-ejemplo.sql`](supabase/curso-ejemplo.sql) crea un curso gratis de muestra ("Ciberseguridad básica para el trabajo", 7 lecciones y examen) para probar todo el recorrido del alumno.
 3. Copia `.env.example` como `.env.local` y completa `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (en Supabase: **Project Settings → API**).
 4. Instala y arranca:
 
@@ -137,7 +137,18 @@ En **Admin → Panel general** (`/admin/general`), solo para el superadministrad
 
 ## Página para empresas
 
-`/empresas` presenta la plataforma a empresas (beneficios, cómo empezar, preguntas frecuentes) con un formulario de contacto. Las solicitudes se ven en **Admin → Panel general → Solicitudes**, donde se marcan como contactadas o cerradas y se agregan notas. Requiere [`supabase/contacto.sql`](supabase/contacto.sql). El formulario limita los envíos (3 por correo al día y 30 por hora) y tiene un campo trampa para robots.
+`/empresas` presenta la plataforma a empresas (beneficios, cómo empezar, preguntas frecuentes) con un formulario de contacto. Las solicitudes se ven en **Admin → Panel general → Contactos**, donde se marcan como contactadas o cerradas y se agregan notas. Requiere [`supabase/contacto.sql`](supabase/contacto.sql). El formulario limita los envíos (3 por correo al día y 30 por hora) y tiene un campo trampa para robots.
+
+### Registro y validación de empresas e instructores
+
+`/registro` deja que una empresa o un instructor independiente se registre sola. Cada solicitud pasa por los estados Borrador → Enviada → En revisión → Aprobada, Rechazada o Requiere corrección (y una aprobada puede quedar Suspendida).
+
+- **Identificación única:** país + tipo + número (NIT, CI, RUC, RUT, CUIT, RFC, NIF u otro), con formato revisado por país y sin repetirse entre solicitudes vivas del mismo tipo.
+- **Documentos privados** en el bucket `application-files`: identificación, foto con la cédula y, según el caso, matrícula de comercio, carta de autorización (si la empresa usa un correo gratuito) o lección de muestra en video (instructores).
+- **Revisión** en **Admin → Panel general → Registros**: filtros por estado, tipo y país, lista de control, decisión con motivo obligatorio al rechazar, pedir corrección o suspender, e historial de quién hizo qué.
+- **Al aprobar:** una empresa recibe su espacio con el solicitante como administrador; un instructor queda aprobado en el sitio donde se registró. Suspender desactiva la empresa o el instructor.
+
+Requiere [`supabase/registro.sql`](supabase/registro.sql).
 
 ## Revisión automática
 
