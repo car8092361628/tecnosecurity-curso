@@ -53,7 +53,7 @@ export default async function Home() {
       <section className="mx-auto -mt-10 grid max-w-6xl gap-4 px-4 md:grid-cols-4">
         {FEATURES.map((f) => (
           <div key={f.title} className="card">
-            <h3 className="font-bold">{f.title}</h3>
+            <h2 className="text-base font-bold">{f.title}</h2>
             <p className="mt-2 text-sm text-slate-600">{f.text}</p>
           </div>
         ))}

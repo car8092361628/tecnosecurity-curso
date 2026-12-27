@@ -10,11 +10,16 @@ import { isSupabaseConfigured } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const name = isSupabaseConfigured() ? (await getTenant()).name : "TecnoSecurity";
+  const tenant = isSupabaseConfigured() ? await getTenant() : null;
+  const name = tenant?.name ?? "TecnoSecurity";
+  const description = `Cursos de ${name}, con clases grabadas y en vivo y certificados verificables con código QR.`;
+  const logo = tenant ? tenant.logo_url : "/logo.png";
   return {
     metadataBase: new URL(await currentOrigin()),
     title: { default: `${name} | Cursos`, template: `%s | ${name}` },
-    description: `Cursos de ${name}, con clases grabadas y en vivo y certificados verificables con código QR.`,
+    description,
+    openGraph: { type: "website", siteName: name, locale: "es_ES", title: `${name} | Cursos`, description, images: logo ? [logo] : undefined },
+    twitter: { card: "summary" },
   };
 }
 

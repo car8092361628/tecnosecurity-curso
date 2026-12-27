@@ -15,39 +15,9 @@ export default async function AdminCertificates({ searchParams }: PageProps<"/ad
     supabase.from("courses").select("id, title").eq("tenant_id", tenant.id).order("title"),
     supabase.from("certificates").select("*").eq("tenant_id", tenant.id).order("created_at", { ascending: false }).limit(200),
   ]);
-  const courseIds = (courses ?? []).map((c) => c.id);
-  const { data: lessons } = courseIds.length
-    ? await supabase.from("lessons").select("id, course_id").in("course_id", courseIds)
-    : { data: [] as { id: string; course_id: string }[] };
-  const lessonIds = (lessons ?? []).map((l) => l.id);
-  const { data: progress } = lessonIds.length
-    ? await supabase.from("progress").select("user_id, lesson_id").in("lesson_id", lessonIds)
-    : { data: [] as { user_id: string; lesson_id: string }[] };
-  const userIds = [...new Set((progress ?? []).map((p) => p.user_id))];
-  const { data: profiles } = userIds.length
-    ? await supabase.from("profiles").select("id, first_name, last_name").in("id", userIds)
-    : { data: [] as { id: string; first_name: string; last_name: string }[] };
-
-  // Alumnos que vieron todas las lecciones de un curso y aún no tienen certificado
-  const lessonCourse = new Map((lessons ?? []).map((l) => [l.id, l.course_id]));
-  const lessonsPerCourse = new Map<string, number>();
-  for (const l of lessons ?? []) lessonsPerCourse.set(l.course_id, (lessonsPerCourse.get(l.course_id) ?? 0) + 1);
-  const seen = new Map<string, number>();
-  for (const p of progress ?? []) {
-    const courseId = lessonCourse.get(p.lesson_id);
-    if (courseId) seen.set(`${p.user_id}|${courseId}`, (seen.get(`${p.user_id}|${courseId}`) ?? 0) + 1);
-  }
-  const certified = new Set((certificates ?? []).map((c) => `${c.user_id}|${c.course_id}`));
-  const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
-  const courseById = new Map((courses ?? []).map((c) => [c.id, c.title]));
-  const completions: Completion[] = [];
-  for (const [key, count] of seen) {
-    const [userId, courseId] = key.split("|");
-    if (count >= (lessonsPerCourse.get(courseId) ?? Infinity) && !certified.has(key)) {
-      const p = profileById.get(userId);
-      completions.push({ user_id: userId, first_name: p?.first_name ?? "", last_name: p?.last_name ?? "", course_id: courseId, course_title: courseById.get(courseId) ?? "" });
-    }
-  }
+  // Alumnos que vieron todas las lecciones de un curso y aún no tienen certificado (calculado en la base).
+  const { data: pending } = await supabase.rpc("pending_certificates", { p_tenant: tenant.id });
+  const completions = (pending ?? []) as Completion[];
 
   return (
     <div className="space-y-10">
