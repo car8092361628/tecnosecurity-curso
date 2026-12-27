@@ -88,6 +88,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
     const { data: progress } = await supabase
       .from("progress")
       .select("lesson_id")
+      .eq("user_id", user.id)
       .in("lesson_id", lessons.map((l) => l.id));
     done = new Set((progress ?? []).map((p) => p.lesson_id));
   }
@@ -113,11 +114,11 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
     supabase.rpc("course_stats", { p_tenant: tenant.id }),
     supabase.from("reviews").select("user_id, rating, comment, author_name, updated_at").eq("course_id", course.id).order("updated_at", { ascending: false }).limit(50),
     user
-      ? supabase.from("enrollments").select("course_id").eq("course_id", course.id).eq("user_id", user.id).maybeSingle()
-      : Promise.resolve({ data: null }),
+      ? supabase.rpc("is_enrolled", { p_course: course.id })
+      : Promise.resolve({ data: false, error: null }),
   ]);
   const stat = ((stats ?? []) as { course_id: string; rating_avg: number | null; rating_count: number; students: number }[]).find((x) => x.course_id === course.id);
-  const enrolled = !!enrolledRes.data || done.size > 0;
+  const enrolled = !enrolledRes.error && enrolledRes.data === true;
   const myReview = user ? (reviews ?? []).find((r) => r.user_id === user.id) : undefined;
   const otherReviews = (reviews ?? []).filter((r) => r.user_id !== user?.id && r.comment);
   const learn = lines(course.what_you_learn);
@@ -303,6 +304,8 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
                 <p className="mt-2 text-sm text-slate-500">Regístrate para rendirlo.</p>
               ) : examPassed ? (
                 <Link className="btn mt-3 w-full justify-center" href="/mi-cuenta">✓ Aprobado · ver certificado</Link>
+              ) : !enrolled ? (
+                <p className="mt-2 text-sm text-slate-500">Necesitas una inscripción vigente para rendir el examen.</p>
               ) : examLocked ? (
                 <p className="mt-2 text-sm text-slate-500">🔒 Se habilita al terminar todas las lecciones.</p>
               ) : (
