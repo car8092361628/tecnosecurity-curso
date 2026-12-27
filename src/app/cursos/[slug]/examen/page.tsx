@@ -1,0 +1,160 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { Countdown } from "./countdown";
+import { startExam, submitExam } from "./actions";
+
+export const metadata = { title: "Examen" };
+
+type Attempt = { id: string; started_at: string; deadline: string; submitted_at: string | null; score: number | null; passed: boolean | null; certificate_code: string | null };
+type Question = { id: string; position: number; prompt: string; options: string[] };
+
+export default async function ExamPage({ params, searchParams }: PageProps<"/cursos/[slug]/examen">) {
+  const { slug } = await params;
+  const sp = await searchParams;
+  const { supabase, user, tenant } = await requireUser(`/cursos/${slug}/examen`);
+
+  const { data: course } = await supabase.from("courses").select("id, title").eq("tenant_id", tenant.id).eq("slug", slug).maybeSingle();
+  if (!course) notFound();
+  const { data: exam } = await supabase
+    .from("exams")
+    .select("id, title, instructions, pass_score, time_limit_minutes, max_attempts, requires_lessons, published")
+    .eq("course_id", course.id)
+    .maybeSingle();
+  if (!exam || !exam.published) notFound();
+
+  const { data: attemptsData } = await supabase
+    .from("exam_attempts")
+    .select("id, started_at, deadline, submitted_at, score, passed, certificate_code")
+    .eq("exam_id", exam.id)
+    .eq("user_id", user.id)
+    .order("started_at", { ascending: false });
+  const attempts = (attemptsData ?? []) as Attempt[];
+  const now = new Date();
+  const open = attempts.find((a) => !a.submitted_at && new Date(a.deadline) > now);
+  const passed = attempts.find((a) => a.passed);
+  const left = Math.max(0, exam.max_attempts - attempts.length);
+  const error = typeof sp.error === "string" ? sp.error : null;
+  const header = (
+    <div>
+      <Link href={`/cursos/${slug}`} className="text-sm text-slate-500 hover:underline">← {course.title}</Link>
+      <h1 className="mt-2 text-3xl font-bold">{exam.title}</h1>
+    </div>
+  );
+
+  // --- Rindiendo el examen ---
+  const attemptId = typeof sp.intento === "string" ? sp.intento : null;
+  if (attemptId && open && open.id === attemptId) {
+    const { data: qs } = await supabase.rpc("exam_attempt_questions", { p_attempt: attemptId });
+    const questions = (qs ?? []) as Question[];
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-10">
+        {header}
+        <Countdown deadline={open.deadline} formId="exam-form" />
+        <form id="exam-form" action={submitExam} className="mt-4 space-y-4">
+          <input type="hidden" name="slug" value={slug} />
+          <input type="hidden" name="attempt_id" value={attemptId} />
+          {questions.map((q, i) => (
+            <fieldset key={q.id} className="card">
+              <legend className="sr-only">Pregunta {i + 1}</legend>
+              <p className="font-semibold">{i + 1}. <span className="whitespace-pre-line">{q.prompt}</span></p>
+              <div className="mt-3 space-y-2">
+                {q.options.map((opt, j) => (
+                  <label key={j} className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-3 hover:bg-slate-50 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
+                    <input type="radio" name={`q_${q.id}`} value={j} className="mt-1" />
+                    <span>{opt}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-slate-500">Revisa tus respuestas antes de entregar. Las preguntas sin responder cuentan como incorrectas.</p>
+            <button className="btn">Entregar examen</button>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
+  // --- Resultado de un intento ---
+  const resultId = typeof sp.resultado === "string" ? sp.resultado : null;
+  const result = resultId ? attempts.find((a) => a.id === resultId && a.submitted_at) : null;
+
+  // --- Estado general ---
+  let lessonsMissing = 0;
+  if (exam.requires_lessons && !passed) {
+    const { data: lessons } = await supabase.from("lessons").select("id").eq("course_id", course.id);
+    const ids = (lessons ?? []).map((l) => l.id);
+    const { data: progress } = ids.length
+      ? await supabase.from("progress").select("lesson_id").eq("user_id", user.id).in("lesson_id", ids)
+      : { data: [] as { lesson_id: string }[] };
+    lessonsMissing = ids.length - (progress?.length ?? 0);
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 px-4 py-10">
+      {header}
+      {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+
+      {result && (
+        <div className={`rounded-2xl border-2 p-6 ${result.passed ? "border-brand-500 bg-brand-50" : "border-amber-400 bg-amber-50"}`}>
+          <p className="text-sm font-bold uppercase tracking-wide">{result.passed ? "¡Aprobaste!" : "No alcanzaste la nota mínima"}</p>
+          <p className="mt-2 text-4xl font-extrabold">{result.score}%</p>
+          <p className="mt-1 text-sm text-slate-600">Nota mínima: {exam.pass_score}%</p>
+          {result.passed && result.certificate_code && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link className="btn" href="/mi-cuenta">Ver mi certificado</Link>
+              <Link className="btn-secondary" href={`/verificar/${result.certificate_code}`}>Código {result.certificate_code}</Link>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!result && passed && (
+        <div className="rounded-2xl border-2 border-brand-500 bg-brand-50 p-6">
+          <p className="font-bold">Ya aprobaste este examen con {passed.score}%.</p>
+          <Link className="btn mt-4" href="/mi-cuenta">Ver mi certificado</Link>
+        </div>
+      )}
+
+      {!passed && (
+        <div className="card space-y-4">
+          {exam.instructions && <p className="whitespace-pre-line text-slate-700">{exam.instructions}</p>}
+          <ul className="grid gap-2 text-sm text-slate-700 sm:grid-cols-3">
+            <li className="rounded-lg bg-slate-50 p-3"><span className="block text-slate-500">Tiempo</span><strong>{exam.time_limit_minutes} minutos</strong></li>
+            <li className="rounded-lg bg-slate-50 p-3"><span className="block text-slate-500">Nota mínima</span><strong>{exam.pass_score}%</strong></li>
+            <li className="rounded-lg bg-slate-50 p-3"><span className="block text-slate-500">Intentos restantes</span><strong>{open ? "En curso" : `${left} de ${exam.max_attempts}`}</strong></li>
+          </ul>
+          {open ? (
+            <Link className="btn" href={`/cursos/${slug}/examen?intento=${open.id}`}>Continuar examen</Link>
+          ) : lessonsMissing > 0 ? (
+            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+              Te faltan {lessonsMissing} {lessonsMissing === 1 ? "lección" : "lecciones"} por ver antes de rendir el examen. <Link className="font-semibold underline" href={`/cursos/${slug}`}>Ir al curso</Link>
+            </p>
+          ) : left === 0 ? (
+            <p className="rounded-lg bg-slate-100 p-3 text-sm text-slate-700">Ya usaste todos tus intentos. Si necesitas otra oportunidad, escribe al administrador del curso.</p>
+          ) : (
+            <form action={startExam}>
+              <input type="hidden" name="slug" value={slug} />
+              <input type="hidden" name="exam_id" value={exam.id} />
+              <p className="mb-3 text-sm text-slate-500">Al pulsar el botón empieza a correr el tiempo y se usa un intento. Si se acaba el tiempo, el examen se entrega solo.</p>
+              <button className="btn">Comenzar examen</button>
+            </form>
+          )}
+        </div>
+      )}
+
+      {attempts.some((a) => a.submitted_at) && (
+        <section>
+          <h2 className="font-bold">Tus intentos</h2>
+          <ul className="mt-2 space-y-1 text-sm text-slate-600">
+            {attempts.filter((a) => a.submitted_at).map((a) => (
+              <li key={a.id}>{new Date(a.started_at).toLocaleString("es")}: {a.score}% · {a.passed ? "Aprobado" : "No aprobado"}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

@@ -15,7 +15,10 @@ export default async function EditCourse({ params, searchParams }: PageProps<"/a
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">{course.title}</h1>
-        {course.published && <Link className="btn-secondary" href={`/cursos/${course.slug}`}>Ver en el sitio</Link>}
+        <div className="flex gap-2">
+          <Link className="btn" href={`/admin/cursos/${course.id}/examen`}>Examen final</Link>
+          {course.published && <Link className="btn-secondary" href={`/cursos/${course.slug}`}>Ver en el sitio</Link>}
+        </div>
       </div>
       {sp.ok && <p className="rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Cambios guardados.</p>}
       {typeof sp.error === "string" && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{sp.error}</p>}

@@ -23,7 +23,7 @@ Plataforma propia para publicar cursos de tecnología y seguridad, con lecciones
 ## Cómo ponerla en marcha
 
 1. Crea un proyecto gratis en [supabase.com](https://supabase.com).
-2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`.
+2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) y luego con [`supabase/examenes.sql`](supabase/examenes.sql). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`.
 3. Copia `.env.example` como `.env.local` y completa `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (en Supabase: **Project Settings → API**).
 4. Instala y arranca:
 
@@ -65,11 +65,19 @@ La plataforma puede servir a varias empresas a la vez. Cada empresa tiene su pro
   3. El administrador de la empresa se registra en su sitio y tú lo nombras administrador (o lo pones al crear la empresa si ya tiene cuenta).
 - Si los alumnos confirman su correo, agrega los dominios de las empresas en Supabase → Authentication → URL Configuration → **Redirect URLs** (por ejemplo `https://*.vercel.app/**`).
 
+## Exámenes y certificado automático
+
+- En **Administrar → curso → Examen final** configuras la nota mínima, el tiempo por intento, los intentos permitidos (2 por defecto), la modalidad y las horas del certificado, y cargas las preguntas de opción múltiple.
+- El alumno ve el examen en la página del curso cuando terminó todas las lecciones. El tiempo corre en el servidor: si se acaba, el examen se entrega solo, y una entrega fuera de plazo vale 0.
+- La nota se calcula en la base de datos; el navegador nunca recibe las respuestas correctas. Al aprobar se emite el certificado con QR al instante, con el prefijo de la empresa.
+- En la tabla de resultados puedes **dar otro intento** a un alumno que reprobó.
+- `examenes.sql` se puede volver a ejecutar sin perder datos.
+
 ## Publicar en internet
 
 Lo más simple es [Vercel](https://vercel.com) (plan gratis): importa este repositorio, agrega las variables de `.env.example` y despliega. El enlace del QR de cada certificado usa la dirección del sitio de la empresa que lo emitió.
 
 ## Próximas fases
 
-- **Fase 2:** exámenes en línea con 2 intentos, certificado automático al aprobar, cobros (Mercado Pago o Stripe) y correos automáticos.
+- **Fase 2 (siguiente):** cobros (según el país: Mercado Pago, Stripe u otro) y correos automáticos.
 - **Fase 3:** renovación de certificados, clases en vivo con asistencia, tutores, patrocinadores y blog.
