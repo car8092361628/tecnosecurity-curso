@@ -37,3 +37,15 @@ export async function reviewApplication(formData: FormData) {
   revalidatePath("/admin/general", "layout");
   redirect(`${detail(id)}?ok=${action}`);
 }
+
+/** Marca un registro de formación académica como verificado o no. */
+export async function setAcademicVerified(formData: FormData) {
+  const { supabase } = await requireSuperAdmin();
+  const back = String(formData.get("back") ?? "");
+  await supabase
+    .from("academic_records")
+    .update({ verified: formData.get("verified") === "1" })
+    .eq("id", String(formData.get("record_id") ?? ""));
+  revalidatePath("/admin/general", "layout");
+  redirect(back.startsWith("/admin/general/registros/") ? `${back}#formacion` : "/admin/general/registros");
+}

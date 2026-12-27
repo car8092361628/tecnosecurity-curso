@@ -41,12 +41,15 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
   const app = open;
   const shown = app ?? lastRejected;
 
-  const [{ data: filesData }, { data: eventsData }, { data: tenantData }] = await Promise.all([
+  const [{ data: filesData }, { data: eventsData }, { data: tenantData }, { count: academicCount }] = await Promise.all([
     app ? supabase.from("application_files").select("id, kind, path, name, created_at").eq("application_id", app.id).order("created_at") : Promise.resolve({ data: [] }),
     shown ? supabase.from("application_events").select("id, action, note, created_at, actor").eq("application_id", shown.id).order("created_at") : Promise.resolve({ data: [] }),
     app?.status === "approved" && app.kind === "company" && app.tenant_id
       ? supabase.from("tenants").select("slug").eq("id", app.tenant_id).maybeSingle<{ slug: string }>()
       : Promise.resolve({ data: null }),
+    kind === "instructor"
+      ? supabase.from("academic_records").select("id", { count: "exact", head: true }).eq("user_id", user.id)
+      : Promise.resolve({ count: null }),
   ]);
   const files = (filesData ?? []) as ApplicationFile[];
   const events = (eventsData ?? []) as ApplicationEvent[];
@@ -215,6 +218,22 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
           </>
         )}
       </section>
+
+      {kind === "instructor" && (
+        <section id="formacion" className="card mt-6 space-y-2">
+          <h2 className="text-xl font-bold">Formación académica</h2>
+          <p className="text-sm text-slate-600">
+            Agrega al menos un título, certificación o experiencia, con su documento. Lo verificado se muestra con una insignia en tu perfil público.
+          </p>
+          <p className="text-sm">
+            Registros cargados: <strong>{academicCount ?? 0}</strong>{" "}
+            {(academicCount ?? 0) === 0 && <span className="text-amber-700">(obligatorio para enviar)</span>}
+          </p>
+          <Link className="btn-secondary inline-block" href={`/mi-cuenta/formacion?volver=/registro/${tipo}`}>
+            {(academicCount ?? 0) === 0 ? "Agregar mi formación" : "Ver o editar mi formación"}
+          </Link>
+        </section>
+      )}
 
       {/* 3. Enviar */}
       {app && editable && (

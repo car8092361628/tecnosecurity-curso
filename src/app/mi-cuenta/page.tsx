@@ -56,6 +56,8 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
 
       <p className="mt-4 text-sm text-slate-600">
         ¿Quieres registrar tu empresa o vender tus cursos? <Link className="font-semibold text-brand-700" href="/registro">Ver mis solicitudes de registro</Link>
+        {" · "}
+        <Link className="font-semibold text-brand-700" href="/mi-cuenta/formacion">Mi formación académica</Link>
       </p>
 
       <h2 className="mt-10 text-xl font-bold">Mis cursos</h2>
