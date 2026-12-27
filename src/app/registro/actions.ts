@@ -85,12 +85,19 @@ export async function removeApplicationFile(formData: FormData) {
 
 export async function submitApplication(formData: FormData) {
   const kind = kindFromSlug(str(formData, "tipo", 20)) ?? "company";
-  const { supabase } = await requireUser(page(kind));
-  const { data, error } = await supabase.rpc("submit_application", { p_application: str(formData, "id", 40) });
+  const { supabase, user } = await requireUser(page(kind));
+  const id = str(formData, "id", 40);
+  const { data, error } = await supabase.rpc("submit_application", { p_application: id });
   if (error) redirect(`${page(kind)}?error=${encodeURIComponent("No se pudo enviar. Intenta de nuevo.")}#enviar`);
   if (data !== "ok") redirect(`${page(kind)}?faltan=${encodeURIComponent(String(data))}#enviar`);
   revalidatePath("/", "layout");
-  redirect(`${page(kind)}?ok=enviada`);
+  // Si el correo aún no está verificado, le enviamos el código de una vez (cuando el envío está configurado).
+  const { data: app } = await supabase.from("applications").select("email_verified_at").eq("id", id).maybeSingle<{ email_verified_at: string | null }>();
+  let codeSent = false;
+  if (app && !app.email_verified_at && isEmailConfigured() && isAdminClientConfigured()) {
+    codeSent = (await issueContactCode(id, user.id, "Recibimos tu solicitud. Para terminar, confirma tu correo.\n\n")) === null;
+  }
+  redirect(`${page(kind)}?ok=enviada${codeSent ? "&codigo=1" : ""}`);
 }
 
 /** Borra un borrador para empezar de nuevo. */
@@ -105,27 +112,28 @@ export async function deleteDraft(formData: FormData) {
   redirect(page(kind));
 }
 
-/** Genera un código de 6 dígitos, lo guarda (solo su hash) y lo envía al correo de contacto. */
+/** Genera un código de 6 dígitos, guarda solo su hash y lo envía. Devuelve un error o null. */
+async function issueContactCode(id: string, userId: string, intro = ""): Promise<string | null> {
+  if (!isAdminClientConfigured() || !isEmailConfigured()) return "El envío de códigos aún no está configurado.";
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const hash = createHash("sha256").update(`${code}:${id}`).digest("hex");
+  const { data, error } = await createAdminClient().rpc("store_contact_code", { p_application: id, p_user: userId, p_hash: hash });
+  if (error) return "No se pudo crear el código.";
+  const result = String(data ?? "");
+  if (!result.startsWith("ok:")) return result;
+  const sent = await sendEmail(
+    result.slice(3),
+    `Tu código de verificación: ${code}`,
+    `Hola:\n\n${intro}Tu código para verificar este correo es: ${code}\n\nVence en 15 minutos. Escríbelo en la página de tu solicitud. Si no lo pediste, ignora este mensaje.`,
+  );
+  return sent.error ?? null;
+}
+
 export async function sendContactCode(formData: FormData) {
   const kind = kindFromSlug(str(formData, "tipo", 20)) ?? "company";
   const { user } = await requireUser(page(kind));
-  const id = str(formData, "id", 40);
-  const back = (q: string) => redirect(`${page(kind)}?${q}#verificar`);
-  if (!isAdminClientConfigured() || !isEmailConfigured()) back(`error=${encodeURIComponent("El envío de códigos aún no está configurado.")}`);
-  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-  const hash = createHash("sha256").update(`${code}:${id}`).digest("hex");
-  const { data, error } = await createAdminClient().rpc("store_contact_code", { p_application: id, p_user: user.id, p_hash: hash });
-  if (error) back(`error=${encodeURIComponent("No se pudo crear el código.")}`);
-  const result = String(data ?? "");
-  if (!result.startsWith("ok:")) back(`error=${encodeURIComponent(result)}`);
-  const email = result.slice(3);
-  const sent = await sendEmail(
-    email,
-    `Tu código de verificación: ${code}`,
-    `Hola:\n\nTu código para verificar este correo en el registro es: ${code}\n\nVence en 15 minutos. Si no lo pediste, ignora este mensaje.`,
-  );
-  if (sent.error) back(`error=${encodeURIComponent(sent.error)}`);
-  back(`ok=codigo`);
+  const err = await issueContactCode(str(formData, "id", 40), user.id);
+  redirect(`${page(kind)}?${err ? `error=${encodeURIComponent(err)}` : "ok=codigo"}#verificar`);
 }
 
 export async function verifyContactCode(formData: FormData) {
