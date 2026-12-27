@@ -1,75 +1,238 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { toEmbedUrl } from "@/lib/video";
-import { toggleComplete } from "./actions";
+import { KIND_ICON, KIND_LABEL, orderCurriculum, type LessonKind } from "@/lib/curriculum";
+import { LocalTime } from "@/components/local-time";
+import { answerQuestion, askQuestion, deletePost, toggleComplete } from "./actions";
 
-export default async function LessonPage({ params }: PageProps<"/cursos/[slug]/[lessonId]">) {
+type LessonFull = {
+  id: string;
+  title: string;
+  position: number;
+  section_id: string | null;
+  video_url: string | null;
+  content: string;
+  kind: LessonKind;
+  file_path: string | null;
+  file_name: string | null;
+  duration_minutes: number | null;
+  is_preview: boolean;
+  live_at: string | null;
+};
+type Question = { id: string; user_id: string; body: string; author_name: string; created_at: string };
+type Answer = { id: string; question_id: string; user_id: string; body: string; author_name: string; is_instructor: boolean; created_at: string };
+
+const isVideoFile = (name: string | null) => !!name && /\.(mp4|webm)$/i.test(name);
+const isAudioFile = (name: string | null) => !!name && /\.mp3$/i.test(name);
+
+export default async function LessonPage({ params, searchParams }: PageProps<"/cursos/[slug]/[lessonId]">) {
   const { slug, lessonId } = await params;
+  const { msg } = await searchParams;
   const { supabase, user, tenant } = await requireUser(`/cursos/${slug}/${lessonId}`);
 
-  const { data: course } = await supabase.from("courses").select("id, title").eq("tenant_id", tenant.id).eq("slug", slug).maybeSingle();
+  const { data: course } = await supabase.from("courses").select("id, title, published").eq("tenant_id", tenant.id).eq("slug", slug).maybeSingle();
   if (!course) notFound();
-  const { data: lessons } = await supabase
-    .from("lessons")
-    .select("id, title, position, video_url, content")
-    .eq("course_id", course.id)
-    .order("position");
-  const index = (lessons ?? []).findIndex((l) => l.id === lessonId);
-  if (!lessons || index < 0) notFound();
+  const [{ data: lessonRows }, { data: sections }, { data: enrollment }, { data: canEdit }] = await Promise.all([
+    supabase
+      .from("lessons")
+      .select("id, title, position, section_id, video_url, content, kind, file_path, file_name, duration_minutes, is_preview, live_at")
+      .eq("course_id", course.id)
+      .returns<LessonFull[]>(),
+    supabase.from("sections").select("id, title, position").eq("course_id", course.id),
+    supabase.from("enrollments").select("course_id").eq("course_id", course.id).eq("user_id", user.id).maybeSingle(),
+    supabase.rpc("can_edit_course", { p_course: course.id }),
+  ]);
+  const { groups, flat: lessons } = orderCurriculum(sections ?? [], lessonRows ?? []);
+  const index = lessons.findIndex((l) => l.id === lessonId);
+  if (index < 0) notFound();
   const lesson = lessons[index];
-  const prev = lessons[index - 1];
-  const next = lessons[index + 1];
+  const enrolled = !!enrollment;
+  // Sin inscripción solo se ven las lecciones de vista previa (o todo, si eres quien edita el curso).
+  if (!enrolled && !canEdit && !lesson.is_preview) redirect(`/cursos/${slug}?msg=${encodeURIComponent("Inscríbete gratis para ver esta lección.")}`);
+  const canSeeAll = enrolled || !!canEdit;
+  const prev = lessons.slice(0, index).reverse().find((l) => canSeeAll || l.is_preview);
+  const next = lessons.slice(index + 1).find((l) => canSeeAll || l.is_preview);
 
-  const { data: progress } = await supabase
-    .from("progress")
-    .select("lesson_id")
-    .eq("user_id", user.id)
-    .in("lesson_id", lessons.map((l) => l.id));
+  const [{ data: progress }, fileUrl, { data: questions }] = await Promise.all([
+    supabase.from("progress").select("lesson_id").eq("user_id", user.id).in("lesson_id", lessons.map((l) => l.id)),
+    lesson.file_path
+      ? supabase.storage.from("course-files").createSignedUrl(lesson.file_path, 60 * 60).then((r) => r.data?.signedUrl ?? null)
+      : Promise.resolve(null),
+    canSeeAll
+      ? supabase.from("lesson_questions").select("id, user_id, body, author_name, created_at").eq("lesson_id", lesson.id).order("created_at", { ascending: false }).limit(100).returns<Question[]>()
+      : Promise.resolve({ data: [] as Question[] }),
+  ]);
+  const { data: answers } = questions?.length
+    ? await supabase.from("lesson_answers").select("id, question_id, user_id, body, author_name, is_instructor, created_at").in("question_id", questions.map((q) => q.id)).order("created_at").returns<Answer[]>()
+    : { data: [] as Answer[] };
   const done = new Set((progress ?? []).map((p) => p.lesson_id));
   const isDone = done.has(lesson.id);
   const embed = toEmbedUrl(lesson.video_url);
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-[1fr_300px]">
+    <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-[1fr_320px]">
       <div>
         <Link href={`/cursos/${slug}`} className="text-sm text-slate-500 hover:underline">← {course.title}</Link>
-        <h1 className="mt-2 text-2xl font-bold">{lesson.title}</h1>
+        <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-brand-700">
+          {KIND_LABEL[lesson.kind]}{lesson.duration_minutes ? ` · ${lesson.duration_minutes} min` : ""}{lesson.is_preview && !enrolled ? " · Vista previa gratis" : ""}
+        </p>
+        <h1 className="mt-1 text-2xl font-bold">{lesson.title}</h1>
+
+        {lesson.kind === "en_vivo" && (
+          <div className="card mt-4 border-brand-600/30 bg-brand-50">
+            <p className="font-semibold">● Clase en vivo</p>
+            {lesson.live_at && <p className="mt-1 text-sm">Fecha: <LocalTime value={lesson.live_at} /></p>}
+            {lesson.video_url && !embed && <a className="btn mt-3" href={lesson.video_url} target="_blank" rel="noreferrer">Entrar a la clase</a>}
+          </div>
+        )}
         {embed ? (
           <div className="mt-4 aspect-video overflow-hidden rounded-2xl bg-black">
             <iframe src={embed} title={lesson.title} className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
           </div>
-        ) : lesson.video_url ? (
+        ) : lesson.video_url && lesson.kind !== "en_vivo" ? (
           <a className="btn mt-4" href={lesson.video_url} target="_blank" rel="noreferrer">Ver video</a>
         ) : null}
+        {fileUrl && isVideoFile(lesson.file_name) && (
+          <video className="mt-4 aspect-video w-full rounded-2xl bg-black" src={fileUrl} controls controlsList="nodownload" preload="metadata" />
+        )}
+        {fileUrl && isAudioFile(lesson.file_name) && <audio className="mt-4 w-full" src={fileUrl} controls preload="metadata" />}
         {lesson.content && <div className="card mt-6 whitespace-pre-line text-slate-700">{lesson.content}</div>}
+        {fileUrl && (
+          <a className="card mt-4 flex items-center gap-3 hover:border-brand-600" href={fileUrl} target="_blank" rel="noreferrer" download={lesson.file_name ?? undefined}>
+            <span className="text-2xl" aria-hidden="true">⬇</span>
+            <span><span className="block font-semibold">{lesson.file_name}</span><span className="text-sm text-slate-500">Descargar material</span></span>
+          </a>
+        )}
+
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           {prev ? <Link className="btn-secondary" href={`/cursos/${slug}/${prev.id}`}>← Anterior</Link> : <span />}
-          <form action={toggleComplete}>
-            <input type="hidden" name="lesson_id" value={lesson.id} />
-            <input type="hidden" name="course_id" value={course.id} />
-            <input type="hidden" name="slug" value={slug} />
-            <input type="hidden" name="done" value={isDone ? "1" : "0"} />
-            <input type="hidden" name="next_id" value={next?.id ?? ""} />
-            <button className={isDone ? "btn-secondary" : "btn"}>
-              {isDone ? "Marcar como no vista" : next ? "Marcar como vista y seguir →" : "Marcar como vista"}
-            </button>
-          </form>
+          {canSeeAll ? (
+            <form action={toggleComplete}>
+              <input type="hidden" name="lesson_id" value={lesson.id} />
+              <input type="hidden" name="course_id" value={course.id} />
+              <input type="hidden" name="slug" value={slug} />
+              <input type="hidden" name="done" value={isDone ? "1" : "0"} />
+              <input type="hidden" name="next_id" value={next?.id ?? ""} />
+              <button className={isDone ? "btn-secondary" : "btn"}>
+                {isDone ? "Marcar como no vista" : next ? "Marcar como vista y seguir →" : "Marcar como vista"}
+              </button>
+            </form>
+          ) : (
+            <Link className="btn" href={`/cursos/${slug}`}>Inscríbete gratis para ver todo el curso</Link>
+          )}
         </div>
+
+        <section id="preguntas" className="mt-12">
+          <h2 className="text-xl font-bold">Preguntas y respuestas</h2>
+          {msg && <p className="mt-2 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">{String(msg)}</p>}
+          {!canSeeAll ? (
+            <p className="mt-2 text-sm text-slate-500">Inscríbete en el curso para ver las preguntas y hacer las tuyas.</p>
+          ) : (
+            <>
+              <form action={askQuestion} className="card mt-4 space-y-3">
+                <input type="hidden" name="lesson_id" value={lesson.id} />
+                <input type="hidden" name="course_id" value={course.id} />
+                <input type="hidden" name="slug" value={slug} />
+                <label className="label" htmlFor="q-body">¿Tienes una duda sobre esta lección?</label>
+                <textarea id="q-body" className="input" name="body" rows={3} minLength={3} maxLength={4000} required placeholder="Escribe tu pregunta. El instructor y otros alumnos pueden responderla." />
+                <div className="flex justify-end"><button className="btn">Publicar pregunta</button></div>
+              </form>
+              <ul className="mt-6 space-y-5">
+                {(questions ?? []).map((q) => {
+                  const replies = (answers ?? []).filter((a) => a.question_id === q.id);
+                  return (
+                    <li key={q.id} className="card">
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="text-sm"><strong>{q.author_name || "Alumno"}</strong> <span className="text-slate-400">· {new Date(q.created_at).toLocaleDateString("es")}</span></p>
+                        {(q.user_id === user.id || canEdit) && (
+                          <form action={deletePost}>
+                            <input type="hidden" name="type" value="question" /><input type="hidden" name="id" value={q.id} />
+                            <input type="hidden" name="lesson_id" value={lesson.id} /><input type="hidden" name="slug" value={slug} />
+                            <button className="text-xs text-red-600 hover:underline">Borrar</button>
+                          </form>
+                        )}
+                      </div>
+                      <p className="mt-1 whitespace-pre-line text-slate-800">{q.body}</p>
+                      {replies.length > 0 && (
+                        <ul className="mt-3 space-y-3 border-l-2 border-slate-100 pl-4">
+                          {replies.map((a) => (
+                            <li key={a.id}>
+                              <div className="flex items-start justify-between gap-3">
+                                <p className="text-sm">
+                                  <strong>{a.author_name || "Alumno"}</strong>
+                                  {a.is_instructor && <span className="ml-2 rounded bg-brand-600 px-1.5 py-0.5 text-xs font-semibold text-white">Instructor</span>}
+                                  <span className="text-slate-400"> · {new Date(a.created_at).toLocaleDateString("es")}</span>
+                                </p>
+                                {(a.user_id === user.id || canEdit) && (
+                                  <form action={deletePost}>
+                                    <input type="hidden" name="type" value="answer" /><input type="hidden" name="id" value={a.id} />
+                                    <input type="hidden" name="lesson_id" value={lesson.id} /><input type="hidden" name="slug" value={slug} />
+                                    <button className="text-xs text-red-600 hover:underline">Borrar</button>
+                                  </form>
+                                )}
+                              </div>
+                              <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{a.body}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <details className="mt-3">
+                        <summary className="cursor-pointer text-sm font-semibold text-brand-700">Responder</summary>
+                        <form action={answerQuestion} className="mt-2 space-y-2">
+                          <input type="hidden" name="question_id" value={q.id} />
+                          <input type="hidden" name="lesson_id" value={lesson.id} />
+                          <input type="hidden" name="slug" value={slug} />
+                          <textarea className="input" name="body" rows={2} maxLength={4000} required />
+                          <button className="btn-secondary">Enviar respuesta</button>
+                        </form>
+                      </details>
+                    </li>
+                  );
+                })}
+                {(questions ?? []).length === 0 && <li className="text-sm text-slate-500">Todavía no hay preguntas en esta lección.</li>}
+              </ul>
+            </>
+          )}
+        </section>
       </div>
-      <aside className="card h-fit">
-        <p className="text-sm text-slate-500">Avance: {done.size} de {lessons.length}</p>
-        <div className="mt-2 h-2 rounded-full bg-slate-100"><div className="bg-brand-gradient h-2 rounded-full" style={{ width: `${(done.size / lessons.length) * 100}%` }} /></div>
-        <ol className="mt-4 space-y-2 text-sm">
-          {lessons.map((l, i) => (
-            <li key={l.id}>
-              <Link href={`/cursos/${slug}/${l.id}`} className={`flex gap-2 rounded px-2 py-1 ${l.id === lesson.id ? "bg-brand-50 font-semibold" : "hover:bg-slate-50"}`}>
-                <span className={done.has(l.id) ? "text-brand-600" : "text-slate-400"}>{done.has(l.id) ? "✓" : `${i + 1}.`}</span>
-                {l.title}
-              </Link>
-            </li>
+
+      <aside className="card h-fit lg:sticky lg:top-4">
+        {canSeeAll && (
+          <>
+            <p className="text-sm text-slate-500">Avance: {done.size} de {lessons.length}</p>
+            <div className="mt-2 h-2 rounded-full bg-slate-100"><div className="bg-brand-gradient h-2 rounded-full" style={{ width: `${(done.size / lessons.length) * 100}%` }} /></div>
+          </>
+        )}
+        <div className="mt-4 space-y-4 text-sm">
+          {groups.map((g) => (
+            <div key={g.section?.id ?? "none"}>
+              {g.section && <p className="mb-1 font-semibold text-slate-700">{g.section.title}</p>}
+              <ol className="space-y-1">
+                {g.lessons.map((l) => {
+                  const number = lessons.indexOf(l) + 1;
+                  const open = canSeeAll || l.is_preview;
+                  const label = (
+                    <>
+                      <span className={done.has(l.id) ? "text-brand-600" : "text-slate-400"}>{done.has(l.id) ? "✓" : `${number}.`}</span>
+                      <span className="flex-1">{l.title}</span>
+                      <span className="text-xs text-slate-400" aria-label={KIND_LABEL[l.kind]}>{open ? KIND_ICON[l.kind] : "🔒"}</span>
+                    </>
+                  );
+                  return (
+                    <li key={l.id}>
+                      {open ? (
+                        <Link href={`/cursos/${slug}/${l.id}`} className={`flex gap-2 rounded px-2 py-1 ${l.id === lesson.id ? "bg-brand-50 font-semibold" : "hover:bg-slate-50"}`}>{label}</Link>
+                      ) : (
+                        <span className="flex gap-2 px-2 py-1 text-slate-400">{label}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
           ))}
-        </ol>
+        </div>
       </aside>
     </div>
   );

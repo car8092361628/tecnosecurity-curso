@@ -23,7 +23,7 @@ Plataforma propia para publicar cursos de tecnología y seguridad, con lecciones
 ## Cómo ponerla en marcha
 
 1. Crea un proyecto gratis en [supabase.com](https://supabase.com).
-2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) luego con [`supabase/instructores.sql`](supabase/instructores.sql) y por último con [`supabase/catalogo.sql`](supabase/catalogo.sql). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`.
+2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) luego con [`supabase/instructores.sql`](supabase/instructores.sql) luego con [`supabase/catalogo.sql`](supabase/catalogo.sql) y por último con [`supabase/creador.sql`](supabase/creador.sql) (este también crea el bucket privado `course-files` en Storage). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`.
 3. Copia `.env.example` como `.env.local` y completa `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (en Supabase: **Project Settings → API**).
 4. Instala y arranca:
 
@@ -72,6 +72,14 @@ La plataforma puede servir a varias empresas a la vez. Cada empresa tiene su pro
 - La nota se calcula en la base de datos; el navegador nunca recibe las respuestas correctas. Al aprobar se emite el certificado con QR al instante, con el prefijo de la empresa.
 - En la tabla de resultados puedes **dar otro intento** a un alumno que reprobó.
 - `examenes.sql` se puede volver a ejecutar sin perder datos.
+
+## Creador de cursos
+
+- El temario se arma en secciones. Las lecciones y las secciones se reordenan arrastrando (o con las flechas ↑ ↓) y se guarda con "Guardar orden".
+- Tipos de lección: video (YouTube/Vimeo o un MP4 subido), lectura, archivo descargable y clase en vivo (enlace de Zoom/Meet/YouTube y fecha, que cada alumno ve en su hora local).
+- Los archivos se suben directo a Supabase Storage, al bucket privado `course-files` (máximo 50 MB por archivo, el límite del plan gratis). Los alumnos los ven con enlaces temporales de 1 hora.
+- "Vista previa gratis": la lección se puede ver con cuenta pero sin inscribirse. Las demás lecciones piden inscripción.
+- Cada lección tiene preguntas y respuestas para los inscritos; las respuestas de quien edita el curso llevan la etiqueta "Instructor" y puede borrar mensajes.
 
 ## Catálogo y reseñas
 

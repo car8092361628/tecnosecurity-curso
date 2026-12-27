@@ -5,6 +5,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/setup-notice";
 import { Stars } from "@/components/stars";
 import { toEmbedUrl } from "@/lib/video";
+import { formatMinutes, KIND_ICON, KIND_LABEL, orderCurriculum, type LessonKind } from "@/lib/curriculum";
 import { enroll, saveReview, deleteReview } from "./actions";
 
 const LEVEL: Record<string, string> = { principiante: "Principiante", intermedio: "Intermedio", avanzado: "Avanzado", todos: "Todos los niveles" };
@@ -34,22 +35,27 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
         .maybeSingle()
     : { data: null };
 
-  const { data: lessons } = await supabase
-    .from("lessons")
-    .select("id, title, position")
-    .eq("course_id", course.id)
-    .order("position");
+  const [{ data: lessonRows }, { data: sectionRows }] = await Promise.all([
+    supabase
+      .from("lessons")
+      .select("id, title, position, section_id, kind, duration_minutes, is_preview")
+      .eq("course_id", course.id)
+      .returns<{ id: string; title: string; position: number; section_id: string | null; kind: LessonKind; duration_minutes: number | null; is_preview: boolean }[]>(),
+    supabase.from("sections").select("id, title, position").eq("course_id", course.id),
+  ]);
+  const { groups, flat: lessons } = orderCurriculum(sectionRows ?? [], lessonRows ?? []);
+  const totalMinutes = lessons.reduce((sum, l) => sum + (l.duration_minutes ?? 0), 0);
 
   let done = new Set<string>();
-  if (user && lessons?.length) {
+  if (user && lessons.length) {
     const { data: progress } = await supabase
       .from("progress")
       .select("lesson_id")
       .in("lesson_id", lessons.map((l) => l.id));
     done = new Set((progress ?? []).map((p) => p.lesson_id));
   }
-  const total = lessons?.length ?? 0;
-  const first = lessons?.[0];
+  const total = lessons.length;
+  const first = lessons[0];
 
   const { data: exam } = await supabase
     .from("exams")
@@ -85,6 +91,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
     LEVEL[course.level] ?? null,
     course.estimated_hours ? `${course.estimated_hours} horas` : null,
     total ? `${total} lecciones` : null,
+    totalMinutes ? formatMinutes(totalMinutes) + " de contenido" : null,
     course.language,
     stat?.students ? `${stat.students} ${stat.students === 1 ? "alumno" : "alumnos"}` : null,
   ].filter(Boolean);
@@ -203,15 +210,39 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
         </div>
         <aside className="card h-fit">
           <h2 className="font-bold">Temario</h2>
-          <ol className="mt-3 space-y-2 text-sm">
-            {(lessons ?? []).map((l, i) => (
-              <li key={l.id} className="flex gap-2">
-                <span className={done.has(l.id) ? "text-brand-600" : "text-slate-400"}>{done.has(l.id) ? "✓" : `${i + 1}.`}</span>
-                {user && (enrolled || !course.published) ? <Link className="hover:underline" href={`/cursos/${slug}/${l.id}`}>{l.title}</Link> : <span>{l.title}</span>}
-              </li>
+          <div className="mt-3 space-y-4 text-sm">
+            {groups.map((g) => (
+              <div key={g.section?.id ?? "none"}>
+                {g.section && (
+                  <p className="mb-1 flex justify-between gap-2 font-semibold text-slate-700">
+                    <span>{g.section.title}</span>
+                    <span className="font-normal text-slate-400">{g.lessons.length}</span>
+                  </p>
+                )}
+                <ol className="space-y-2">
+                  {g.lessons.map((l) => {
+                    const n = lessons.indexOf(l) + 1;
+                    const open = user && (enrolled || !course.published || l.is_preview);
+                    return (
+                      <li key={l.id} className="flex gap-2">
+                        <span className={done.has(l.id) ? "text-brand-600" : "text-slate-400"}>{done.has(l.id) ? "✓" : `${n}.`}</span>
+                        <span className="flex-1">
+                          {open ? <Link className="hover:underline" href={`/cursos/${slug}/${l.id}`}>{l.title}</Link> : <span>{l.title}</span>}
+                          {l.is_preview && !enrolled && (
+                            <Link href={user ? `/cursos/${slug}/${l.id}` : `/login?next=/cursos/${slug}/${l.id}`} className="ml-2 text-xs font-semibold text-brand-700 hover:underline">Vista previa</Link>
+                          )}
+                        </span>
+                        <span className="whitespace-nowrap text-xs text-slate-400" title={KIND_LABEL[l.kind]}>
+                          {l.duration_minutes ? `${l.duration_minutes} min ` : ""}{KIND_ICON[l.kind]}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
             ))}
-            {total === 0 && <li className="text-slate-500">Lecciones próximamente.</li>}
-          </ol>
+            {total === 0 && <p className="text-slate-500">Lecciones próximamente.</p>}
+          </div>
           {exam && (
             <div className="mt-5 border-t border-slate-100 pt-4">
               <h3 className="font-bold">Examen final y certificado</h3>
