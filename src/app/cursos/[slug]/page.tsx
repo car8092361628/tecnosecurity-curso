@@ -34,6 +34,21 @@ export default async function CoursePage({ params }: PageProps<"/cursos/[slug]">
   const total = lessons?.length ?? 0;
   const first = lessons?.[0];
 
+  const { data: exam } = await supabase
+    .from("exams")
+    .select("id, max_attempts, pass_score, time_limit_minutes, requires_lessons")
+    .eq("course_id", course.id)
+    .eq("published", true)
+    .maybeSingle();
+  let attemptsUsed = 0;
+  let examPassed = false;
+  if (exam && user) {
+    const { data: attempts } = await supabase.from("exam_attempts").select("passed").eq("exam_id", exam.id).eq("user_id", user.id);
+    attemptsUsed = attempts?.length ?? 0;
+    examPassed = (attempts ?? []).some((a) => a.passed);
+  }
+  const examLocked = !!exam?.requires_lessons && done.size < total;
+
   return (
     <div>
       <section className="bg-brand-gradient py-14 text-white">
@@ -64,6 +79,25 @@ export default async function CoursePage({ params }: PageProps<"/cursos/[slug]">
             ))}
             {total === 0 && <li className="text-slate-500">Lecciones próximamente.</li>}
           </ol>
+          {exam && (
+            <div className="mt-5 border-t border-slate-100 pt-4">
+              <h3 className="font-bold">Examen final y certificado</h3>
+              <p className="mt-1 text-sm text-slate-500">
+                {exam.time_limit_minutes} min · nota mínima {exam.pass_score}% · {exam.max_attempts} {exam.max_attempts === 1 ? "intento" : "intentos"}
+              </p>
+              {!user ? (
+                <p className="mt-2 text-sm text-slate-500">Regístrate para rendirlo.</p>
+              ) : examPassed ? (
+                <Link className="btn mt-3 w-full justify-center" href="/mi-cuenta">✓ Aprobado · ver certificado</Link>
+              ) : examLocked ? (
+                <p className="mt-2 text-sm text-slate-500">🔒 Se habilita al terminar todas las lecciones.</p>
+              ) : (
+                <Link className="btn mt-3 w-full justify-center" href={`/cursos/${slug}/examen`}>
+                  {attemptsUsed ? `Ver examen (${Math.max(0, exam.max_attempts - attemptsUsed)} intentos restantes)` : "Rendir examen"}
+                </Link>
+              )}
+            </div>
+          )}
         </aside>
       </div>
     </div>
