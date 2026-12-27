@@ -42,13 +42,14 @@ export async function updateBranding(formData: FormData) {
 
 export async function setMemberRole(formData: FormData) {
   const { supabase, tenant } = await requireAdmin();
-  const role = str(formData, "role") === "admin" ? "admin" : "student";
+  const requested = str(formData, "role");
+  const role = requested === "admin" || requested === "instructor" ? requested : "student";
   const { data, error } = await supabase.rpc("set_member_role", {
     p_tenant: tenant.id,
     p_email: str(formData, "email"),
     p_role: role,
   });
-  if (error) back("/admin/empresa", { error: error.message });
+  if (error) back("/admin/empresa", { error: /al menos un administrador/.test(error.message) ? "La empresa debe tener al menos un administrador." : "No se pudo cambiar el rol." });
   if (data !== "ok") back("/admin/empresa", { error: String(data) });
   revalidatePath("/admin/empresa");
   back("/admin/empresa", { ok: "1" });
@@ -57,7 +58,7 @@ export async function setMemberRole(formData: FormData) {
 export async function removeMember(formData: FormData) {
   const { supabase, tenant } = await requireAdmin();
   const { error } = await supabase.from("memberships").delete().eq("tenant_id", tenant.id).eq("user_id", str(formData, "user_id"));
-  if (error) back("/admin/empresa", { error: error.message });
+  if (error) back("/admin/empresa", { error: /al menos un administrador/.test(error.message) ? "La empresa debe tener al menos un administrador." : "No se pudo quitar a la persona." });
   revalidatePath("/admin/empresa");
 }
 

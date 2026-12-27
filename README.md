@@ -23,7 +23,7 @@ Plataforma propia para publicar cursos de tecnología y seguridad, con lecciones
 ## Cómo ponerla en marcha
 
 1. Crea un proyecto gratis en [supabase.com](https://supabase.com).
-2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) luego con [`supabase/instructores.sql`](supabase/instructores.sql) luego con [`supabase/catalogo.sql`](supabase/catalogo.sql) luego con [`supabase/creador.sql`](supabase/creador.sql) (este también crea el bucket privado `course-files` en Storage) luego con [`supabase/empresas.sql`](supabase/empresas.sql) luego con [`supabase/evaluacion.sql`](supabase/evaluacion.sql) (crea también el bucket privado `submissions` para las entregas) luego con [`supabase/panel.sql`](supabase/panel.sql) luego con [`supabase/cobros.sql`](supabase/cobros.sql) luego con [`supabase/contacto.sql`](supabase/contacto.sql) (solicitudes de la página para empresas) luego con [`supabase/registro.sql`](supabase/registro.sql) (registro y validación de empresas e instructores; crea el bucket privado `application-files`) luego con [`supabase/academico.sql`](supabase/academico.sql) (formación académica; crea el bucket privado `academic-files`) y por último con [`supabase/mejoras.sql`](supabase/mejoras.sql) (índices y ajustes de rendimiento; conviene volver a ejecutarlo después de cada SQL nuevo). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`. Opcional: [`supabase/curso-ejemplo.sql`](supabase/curso-ejemplo.sql) crea un curso gratis de muestra ("Ciberseguridad básica para el trabajo", 7 lecciones y examen) para probar todo el recorrido del alumno.
+2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) luego con [`supabase/instructores.sql`](supabase/instructores.sql) luego con [`supabase/catalogo.sql`](supabase/catalogo.sql) luego con [`supabase/creador.sql`](supabase/creador.sql) (este también crea el bucket privado `course-files` en Storage) luego con [`supabase/empresas.sql`](supabase/empresas.sql) luego con [`supabase/evaluacion.sql`](supabase/evaluacion.sql) (crea también el bucket privado `submissions` para las entregas) luego con [`supabase/panel.sql`](supabase/panel.sql) luego con [`supabase/cobros.sql`](supabase/cobros.sql) luego con [`supabase/contacto.sql`](supabase/contacto.sql) (solicitudes de la página para empresas) luego con [`supabase/registro.sql`](supabase/registro.sql) (registro y validación de empresas e instructores; crea el bucket privado `application-files`) luego con [`supabase/academico.sql`](supabase/academico.sql) (formación académica; crea el bucket privado `academic-files`) luego con [`supabase/roles-marca.sql`](supabase/roles-marca.sql) (rol Instructor por empresa y logo subido; crea el bucket público `tenant-logos`) y por último con [`supabase/mejoras.sql`](supabase/mejoras.sql) (índices y ajustes de rendimiento; conviene volver a ejecutarlo después de cada SQL nuevo). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`. Opcional: [`supabase/curso-ejemplo.sql`](supabase/curso-ejemplo.sql) crea un curso gratis de muestra ("Ciberseguridad básica para el trabajo", 7 lecciones y examen) para probar todo el recorrido del alumno.
 3. Copia `.env.example` como `.env.local` y completa `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (en Supabase: **Project Settings → API**).
 4. Instala y arranca:
 
@@ -160,6 +160,20 @@ En **Mi cuenta → Mi formación académica** cada persona carga títulos (nivel
 - El administrador de una empresa ve la formación de su gente en **Informes → Formación de las personas**.
 
 Requiere [`supabase/academico.sql`](supabase/academico.sql), después de `registro.sql`.
+
+### Roles y marca de cada empresa
+
+En **Admin → Mi empresa** el administrador de la empresa:
+
+- **Asigna roles por correo:**
+  - Administrador: gestiona todo.
+  - Instructor: crea y edita sus cursos de la empresa, que el administrador aprueba antes de publicar, y no gestiona personas.
+  - Alumno.
+- Siempre queda al menos un administrador: nadie puede quitarse a sí mismo ni dejar a la empresa sin administradores.
+- **Sube su logo** (PNG, JPG, WebP o SVG, máximo 1 MB) al bucket público `tenant-logos`.
+- **Elige una de 9 paletas** o sus propios colores, con vista previa en vivo y un aviso si el texto blanco se lee mal sobre los colores elegidos.
+
+Requiere [`supabase/roles-marca.sql`](supabase/roles-marca.sql), después de `academico.sql`. Si vuelves a ejecutar `multiempresa.sql`, ejecuta otra vez `roles-marca.sql`, porque redefine la asignación de roles.
 
 ## Revisión automática
 
