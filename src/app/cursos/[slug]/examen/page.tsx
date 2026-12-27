@@ -24,6 +24,8 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
     .eq("course_id", course.id)
     .maybeSingle();
   if (!exam || !exam.published) notFound();
+  const { data: enrollment, error: enrollmentError } = await supabase.rpc("is_enrolled", { p_course: course.id });
+  const enrolled = !enrollmentError && enrollment === true;
 
   const { data: attemptsData } = await supabase
     .from("exam_attempts")
@@ -33,7 +35,7 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
     .order("started_at", { ascending: false });
   const attempts = (attemptsData ?? []) as Attempt[];
   const now = new Date();
-  const open = attempts.find((a) => !a.submitted_at && new Date(a.deadline) > now);
+  const open = enrolled ? attempts.find((a) => !a.submitted_at && new Date(a.deadline) > now) : undefined;
   const passed = attempts.find((a) => a.passed);
   const left = Math.max(0, exam.max_attempts - attempts.length);
   const error = typeof sp.error === "string" ? sp.error : null;
@@ -47,8 +49,17 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
   // --- Rindiendo el examen ---
   const attemptId = typeof sp.intento === "string" ? sp.intento : null;
   if (attemptId && open && open.id === attemptId) {
-    const { data: qs } = await supabase.rpc("exam_attempt_questions", { p_attempt: attemptId });
+    const { data: qs, error: questionsError } = await supabase.rpc("exam_attempt_questions", { p_attempt: attemptId });
     const questions = (qs ?? []) as Question[];
+    if (questionsError || !questions.length) {
+      return (
+        <div className="mx-auto max-w-3xl space-y-4 px-4 py-10">
+          {header}
+          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">No pudimos cargar las preguntas. Verifica tu inscripción o vuelve a intentar.</p>
+          <Link className="btn-secondary" href={`/cursos/${slug}/examen`}>Volver al examen</Link>
+        </div>
+      );
+    }
     return (
       <div className="mx-auto max-w-3xl px-4 py-10">
         {header}
@@ -85,7 +96,7 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
 
   // --- Estado general ---
   let lessonsMissing = 0;
-  if (exam.requires_lessons && !passed) {
+  if (enrolled && exam.requires_lessons && !passed) {
     const { data: lessons } = await supabase.from("lessons").select("id").eq("course_id", course.id);
     const ids = (lessons ?? []).map((l) => l.id);
     const { data: progress } = ids.length
@@ -128,7 +139,9 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
             <li className="rounded-lg bg-slate-50 p-3"><span className="block text-slate-500">Nota mínima</span><strong>{exam.pass_score}%</strong></li>
             <li className="rounded-lg bg-slate-50 p-3"><span className="block text-slate-500">Intentos restantes</span><strong>{open ? "En curso" : `${left} de ${exam.max_attempts}`}</strong></li>
           </ul>
-          {open ? (
+          {!enrolled ? (
+            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Necesitas una inscripción vigente para rendir o continuar el examen. <Link className="font-semibold underline" href={`/cursos/${slug}`}>Ir al curso</Link></p>
+          ) : open ? (
             <Link className="btn" href={`/cursos/${slug}/examen?intento=${open.id}`}>Continuar examen</Link>
           ) : lessonsMissing > 0 ? (
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
