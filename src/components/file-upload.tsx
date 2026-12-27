@@ -6,8 +6,25 @@ import { createBrowserSupabase } from "@/lib/supabase/browser";
 const MAX_BYTES = 50 * 1024 * 1024;
 const ACCEPT = ".mp4,.webm,.mp3,.pdf,.zip,.png,.jpg,.jpeg,.webp,.txt,.docx,.xlsx,.pptx";
 
-/** Sube un archivo directo a Supabase Storage y deja la ruta en campos ocultos del formulario. */
-export function FileUpload({ courseId, currentPath, currentName }: { courseId: string; currentPath: string | null; currentName: string | null }) {
+/**
+ * Sube un archivo directo a Supabase Storage y deja la ruta en campos ocultos del formulario.
+ * Por defecto va a los archivos del curso; las entregas de tareas usan su propio bucket y carpeta.
+ */
+export function FileUpload({
+  courseId,
+  currentPath,
+  currentName,
+  bucket = "course-files",
+  folder = courseId,
+  hint = "Video MP4, PDF, ZIP, imágenes u Office. Máximo 50 MB. Guarda la lección después de subirlo.",
+}: {
+  courseId: string;
+  currentPath: string | null;
+  currentName: string | null;
+  bucket?: string;
+  folder?: string;
+  hint?: string;
+}) {
   const [path, setPath] = useState(currentPath ?? "");
   const [name, setName] = useState(currentName ?? "");
   const [status, setStatus] = useState<"idle" | "uploading" | "error">("idle");
@@ -25,8 +42,8 @@ export function FileUpload({ courseId, currentPath, currentName }: { courseId: s
     setStatus("uploading");
     setError("");
     const safe = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-80) || "archivo";
-    const newPath = `${courseId}/${crypto.randomUUID()}/${safe}`;
-    const { error: upErr } = await createBrowserSupabase().storage.from("course-files").upload(newPath, file, { contentType: file.type || undefined });
+    const newPath = `${folder}/${crypto.randomUUID()}/${safe}`;
+    const { error: upErr } = await createBrowserSupabase().storage.from(bucket).upload(newPath, file, { contentType: file.type || undefined });
     if (upErr) {
       setStatus("error");
       setError(/mime|type/i.test(upErr.message) ? "Ese tipo de archivo no está permitido." : "No se pudo subir el archivo. Intenta de nuevo.");
@@ -53,7 +70,7 @@ export function FileUpload({ courseId, currentPath, currentName }: { courseId: s
           </button>
         )}
       </div>
-      <p className="mt-1 text-xs text-slate-500">Video MP4, PDF, ZIP, imágenes u Office. Máximo 50 MB. Guarda la lección después de subirlo.</p>
+      <p className="mt-1 text-xs text-slate-500">{hint}</p>
       {status === "error" && <p className="mt-1 text-sm text-red-600">{error}</p>}
     </div>
   );

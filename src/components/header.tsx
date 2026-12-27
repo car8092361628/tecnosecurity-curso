@@ -31,6 +31,7 @@ export async function Header() {
           {ctx?.isTenantAdmin && <Link href="/admin" className="hover:text-brand-600">Administrar</Link>}
           {ctx?.user ? (
             <>
+              <Link href="/calendario" className="hover:text-brand-600">Calendario</Link>
               <Link href="/mi-cuenta" className="hover:text-brand-600">Mi cuenta</Link>
               <form action={signOut}>
                 <button className="rounded-lg border border-slate-300 px-3 py-1 hover:bg-slate-50">Salir</button>
