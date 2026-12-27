@@ -51,3 +51,6 @@ jobs:
               psql -v ON_ERROR_STOP=1 -q -f supabase/$f.sql
             done
           done
+          echo "== curso-ejemplo (dos veces)"
+          psql -v ON_ERROR_STOP=1 -q -f supabase/curso-ejemplo.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/curso-ejemplo.sql
