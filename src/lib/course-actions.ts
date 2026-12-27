@@ -54,36 +54,125 @@ export async function deleteCourse(formData: FormData) {
   redirect(area === "admin" ? "/admin" : "/instructor");
 }
 
+const KINDS = ["video", "texto", "archivo", "en_vivo"] as const;
+
+/** Lee y valida los campos de una lección. El archivo debe estar en la carpeta del curso. */
+function lessonValues(formData: FormData, courseId: string) {
+  const kind = (KINDS as readonly string[]).includes(str(formData, "kind")) ? str(formData, "kind") : "video";
+  const filePath = str(formData, "file_path");
+  const validFile = filePath.startsWith(`${courseId}/`) && !filePath.includes("..");
+  const minutes = Number.parseInt(str(formData, "duration_minutes"), 10);
+  const liveAt = str(formData, "live_at");
+  const liveDate = liveAt ? new Date(`${liveAt}${str(formData, "tz_offset") || "Z"}`) : null;
+  return {
+    title: str(formData, "title").slice(0, 200) || "Lección sin título",
+    kind,
+    section_id: str(formData, "section_id") || null,
+    video_url: str(formData, "video_url") || null,
+    content: str(formData, "content").slice(0, 20000),
+    duration_minutes: minutes >= 1 && minutes <= 1440 ? minutes : null,
+    is_preview: formData.get("is_preview") === "on",
+    live_at: liveDate && !Number.isNaN(liveDate.getTime()) ? liveDate.toISOString() : null,
+    file_path: validFile ? filePath : null,
+    file_name: validFile ? str(formData, "file_name").slice(0, 200) || filePath.split("/").pop()! : null,
+  };
+}
+
+async function nextPosition(supabase: Awaited<ReturnType<typeof editor>>["supabase"], courseId: string, sectionId: string | null) {
+  let q = supabase.from("lessons").select("position").eq("course_id", courseId).order("position", { ascending: false }).limit(1);
+  q = sectionId ? q.eq("section_id", sectionId) : q.is("section_id", null);
+  const { data } = await q.maybeSingle();
+  return (data?.position ?? 0) + 1;
+}
+
 export async function addLesson(formData: FormData) {
   const { supabase, course, base } = await editor(formData);
-  const { count } = await supabase.from("lessons").select("id", { count: "exact", head: true }).eq("course_id", course.id);
-  await supabase.from("lessons").insert({
-    course_id: course.id,
-    position: (count ?? 0) + 1,
-    title: str(formData, "title"),
-    video_url: str(formData, "video_url") || null,
-    content: str(formData, "content"),
-  });
+  const values = lessonValues(formData, course.id);
+  const { error } = await supabase.from("lessons").insert({ ...values, course_id: course.id, position: await nextPosition(supabase, course.id, values.section_id) });
+  if (error) redirect(`${base}?error=${encodeURIComponent("No se pudo agregar la lección.")}`);
   revalidatePath(base);
+  redirect(`${base}?ok=1#temario`);
 }
 
 export async function updateLesson(formData: FormData) {
   const { supabase, course, base } = await editor(formData);
-  await supabase
-    .from("lessons")
-    .update({
-      title: str(formData, "title"),
-      position: Number(str(formData, "position")) || 1,
-      video_url: str(formData, "video_url") || null,
-      content: str(formData, "content"),
-    })
-    .eq("id", str(formData, "id"))
-    .eq("course_id", course.id);
+  const id = str(formData, "id");
+  const values = lessonValues(formData, course.id);
+  const { data: before } = await supabase.from("lessons").select("file_path, section_id").eq("id", id).eq("course_id", course.id).maybeSingle();
+  if (!before) redirect(base);
+  const extra = before.section_id !== values.section_id ? { position: await nextPosition(supabase, course.id, values.section_id) } : {};
+  const { error } = await supabase.from("lessons").update({ ...values, ...extra }).eq("id", id).eq("course_id", course.id);
+  if (error) redirect(`${base}?error=${encodeURIComponent("No se pudo guardar la lección.")}`);
+  // Borra el archivo anterior si se cambió o se quitó.
+  if (before.file_path && before.file_path !== values.file_path) await supabase.storage.from("course-files").remove([before.file_path]);
   revalidatePath(base);
+  redirect(`${base}?ok=1#temario`);
 }
 
 export async function deleteLesson(formData: FormData) {
   const { supabase, course, base } = await editor(formData);
-  await supabase.from("lessons").delete().eq("id", str(formData, "id")).eq("course_id", course.id);
+  const id = str(formData, "id");
+  const { data: lesson } = await supabase.from("lessons").select("file_path").eq("id", id).eq("course_id", course.id).maybeSingle();
+  await supabase.from("lessons").delete().eq("id", id).eq("course_id", course.id);
+  if (lesson?.file_path) await supabase.storage.from("course-files").remove([lesson.file_path]);
   revalidatePath(base);
+  redirect(`${base}#temario`);
+}
+
+export async function addSection(formData: FormData) {
+  const { supabase, course, base } = await editor(formData);
+  const title = str(formData, "title").slice(0, 120);
+  if (!title) redirect(`${base}#temario`);
+  const { data: last } = await supabase.from("sections").select("position").eq("course_id", course.id).order("position", { ascending: false }).limit(1).maybeSingle();
+  await supabase.from("sections").insert({ course_id: course.id, title, position: (last?.position ?? 0) + 1 });
+  revalidatePath(base);
+  redirect(`${base}#temario`);
+}
+
+export async function renameSection(formData: FormData) {
+  const { supabase, course, base } = await editor(formData);
+  const title = str(formData, "title").slice(0, 120);
+  if (title) await supabase.from("sections").update({ title }).eq("id", str(formData, "id")).eq("course_id", course.id);
+  revalidatePath(base);
+  redirect(`${base}#temario`);
+}
+
+/** Borra la sección; sus lecciones no se pierden, quedan "sin sección". */
+export async function deleteSection(formData: FormData) {
+  const { supabase, course, base } = await editor(formData);
+  await supabase.from("sections").delete().eq("id", str(formData, "id")).eq("course_id", course.id);
+  revalidatePath(base);
+  redirect(`${base}#temario`);
+}
+
+/** Guarda el orden que se armó arrastrando: secciones y lecciones (con su sección). */
+export async function reorderCurriculum(formData: FormData) {
+  const { supabase, course, base } = await editor(formData);
+  let order: { sections?: unknown; lessons?: unknown };
+  try {
+    order = JSON.parse(str(formData, "order"));
+  } catch {
+    redirect(base);
+  }
+  const uuid = /^[0-9a-f-]{36}$/i;
+  const sectionIds = (Array.isArray(order.sections) ? order.sections : []).filter((x): x is string => typeof x === "string" && uuid.test(x));
+  const lessons = (Array.isArray(order.lessons) ? order.lessons : []).filter(
+    (x): x is { id: string; section_id: string | null } =>
+      !!x && typeof x.id === "string" && uuid.test(x.id) && (x.section_id === null || (typeof x.section_id === "string" && uuid.test(x.section_id))),
+  );
+  const valid = new Set(sectionIds);
+  const counters = new Map<string, number>();
+  const results = await Promise.all([
+    ...sectionIds.map((id, i) => supabase.from("sections").update({ position: i + 1 }).eq("id", id).eq("course_id", course.id)),
+    ...lessons.map((l) => {
+      const section = l.section_id && valid.has(l.section_id) ? l.section_id : null;
+      const key = section ?? "none";
+      const position = (counters.get(key) ?? 0) + 1;
+      counters.set(key, position);
+      return supabase.from("lessons").update({ section_id: section, position }).eq("id", l.id).eq("course_id", course.id);
+    }),
+  ]);
+  const failed = results.some((r) => r.error);
+  revalidatePath(base);
+  redirect(failed ? `${base}?error=${encodeURIComponent("No se pudo guardar todo el orden. Recarga e intenta de nuevo.")}#temario` : `${base}?ok=orden#temario`);
 }
