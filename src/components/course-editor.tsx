@@ -26,6 +26,7 @@ export type EditableCourse = {
   what_you_learn: string;
   requirements: string;
   promo_video_url: string | null;
+  price_cents: number;
 };
 export type Category = { id: string; name: string };
 
@@ -148,6 +149,12 @@ export function CourseEditor({
         </div>
         <div><label className="label">Duración aproximada (horas)</label><input className="input" name="estimated_hours" type="number" min={1} max={1000} defaultValue={course.estimated_hours ?? ""} /></div>
         <div><label className="label">Idioma</label><input className="input" name="language" defaultValue={course.language} /></div>
+        <div>
+          <label className="label">Precio en dólares (0 = gratis)</label>
+          <input className="input" name="price" type="number" min={0} max={10000} step="0.01" defaultValue={(course.price_cents / 100).toFixed(2)} />
+          <p className="mt-1 text-xs text-slate-500">Mínimo 1 USD si es pagado. Se cobra con PayPal o tarjeta.</p>
+        </div>
+        <span />
         <div className="md:col-span-2"><label className="label">Video de presentación (YouTube o Vimeo)</label><input className="input" name="promo_video_url" defaultValue={course.promo_video_url ?? ""} placeholder="https://www.youtube.com/watch?v=..." /></div>
         <div><label className="label">Qué aprenderás (una idea por línea)</label><textarea className="input" name="what_you_learn" rows={5} defaultValue={course.what_you_learn} placeholder={"Configurar un firewall\nDetectar intrusiones"} /></div>
         <div><label className="label">Requisitos (uno por línea)</label><textarea className="input" name="requirements" rows={5} defaultValue={course.requirements} placeholder={"Computadora con internet\nConocimientos básicos de redes"} /></div>

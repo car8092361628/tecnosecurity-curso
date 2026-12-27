@@ -23,6 +23,7 @@ export default async function InstructorHome({ searchParams }: PageProps<"/instr
           <h1 className="text-2xl font-bold">Hola, {instructor.display_name}</h1>
         </div>
         <div className="flex gap-2 text-sm">
+          <Link className="btn-secondary" href="/instructor/ventas">Mis ventas</Link>
           <Link className="btn-secondary" href="/ensenar">Editar mi perfil</Link>
           <Link className="btn-secondary" href={`/instructores/${instructor.slug}`}>Ver perfil público</Link>
         </div>

@@ -20,7 +20,7 @@ export default async function Home() {
     tenant = await getTenant();
     const { data } = await supabase
       .from("courses")
-      .select("id, slug, title, summary, image_url, level, estimated_hours, instructor_id")
+      .select("id, slug, title, summary, image_url, level, estimated_hours, instructor_id, price_cents")
       .eq("tenant_id", tenant.id)
       .eq("published", true)
       .order("created_at", { ascending: false })

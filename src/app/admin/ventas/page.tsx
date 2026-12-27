@@ -1,0 +1,126 @@
+import { requireAdmin } from "@/lib/auth";
+import { formatPrice, isPayPalConfigured } from "@/lib/paypal";
+import { deletePayout, recordPayout, setInstructorShare } from "./actions";
+
+export const metadata = { title: "Ventas" };
+
+type Balance = { instructor_id: string; display_name: string; payout_email: string | null; earned_cents: number; paid_cents: number; sales: number };
+
+export default async function AdminSales({ searchParams }: PageProps<"/admin/ventas">) {
+  const sp = await searchParams;
+  const { supabase, tenant } = await requireAdmin();
+  const [{ data: settings }, { data: payments }, { data: balances }, { data: payouts }] = await Promise.all([
+    supabase.from("tenants").select("instructor_share").eq("id", tenant.id).maybeSingle(),
+    supabase
+      .from("payments")
+      .select("id, course_title, amount_cents, instructor_cents, platform_cents, status, provider_order_id, completed_at, created_at")
+      .eq("tenant_id", tenant.id)
+      .neq("status", "created")
+      .order("created_at", { ascending: false })
+      .limit(300),
+    supabase.rpc("instructor_balances", { p_tenant: tenant.id }),
+    supabase.from("payouts").select("id, instructor_id, amount_cents, note, paid_at").eq("tenant_id", tenant.id).order("paid_at", { ascending: false }).limit(100),
+  ]);
+  const completed = (payments ?? []).filter((p) => p.status === "completed");
+  const total = completed.reduce((s, p) => s + p.amount_cents, 0);
+  const platform = completed.reduce((s, p) => s + p.platform_cents, 0);
+  const list = ((balances ?? []) as Balance[]).filter((b) => Number(b.earned_cents) > 0 || Number(b.paid_cents) > 0);
+  const nameOf = new Map(((balances ?? []) as Balance[]).map((b) => [b.instructor_id, b.display_name]));
+  const owed = list.reduce((s, b) => s + Math.max(0, Number(b.earned_cents) - Number(b.paid_cents)), 0);
+
+  return (
+    <div className="space-y-10">
+      <div>
+        <h1 className="text-2xl font-bold">Ventas</h1>
+        {!isPayPalConfigured() && (
+          <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            Los pagos todavía no están activos. Falta configurar las claves de PayPal y de Supabase en Vercel (mira el README, sección «Cobros»).
+          </p>
+        )}
+        {typeof sp.ok === "string" && <p className="mt-3 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">{sp.ok}</p>}
+        {typeof sp.error === "string" && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{sp.error}</p>}
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="card"><p className="text-sm text-slate-500">Vendido</p><p className="mt-1 text-2xl font-bold">{formatPrice(total)}</p><p className="text-xs text-slate-500">{completed.length} ventas</p></div>
+        <div className="card"><p className="text-sm text-slate-500">Para la plataforma</p><p className="mt-1 text-2xl font-bold">{formatPrice(platform)}</p><p className="text-xs text-slate-500">Antes de la comisión de PayPal</p></div>
+        <div className="card border-amber-300"><p className="text-sm text-slate-500">Debes a instructores</p><p className="mt-1 text-2xl font-bold text-amber-700">{formatPrice(owed)}</p></div>
+      </div>
+
+      <form action={setInstructorShare} className="card flex flex-wrap items-end gap-3">
+        <div>
+          <label className="label">Porcentaje para el instructor en cada venta</label>
+          <div className="flex items-center gap-2"><input className="input w-24" type="number" name="instructor_share" min={0} max={100} defaultValue={settings?.instructor_share ?? 70} /> %</div>
+        </div>
+        <p className="flex-1 text-sm text-slate-500">El resto queda para la plataforma. Los cursos sin instructor (los tuyos) dejan el 100% para la plataforma.</p>
+        <button className="btn-secondary">Guardar</button>
+      </form>
+
+      <section>
+        <h2 className="text-xl font-bold">Saldo de instructores</h2>
+        <p className="mt-1 text-sm text-slate-500">Págales por PayPal a su correo y luego registra aquí el pago para llevar la cuenta.</p>
+        <div className="mt-3 space-y-3">
+          {list.map((b) => {
+            const due = Math.max(0, Number(b.earned_cents) - Number(b.paid_cents));
+            return (
+              <div key={b.instructor_id} className="card flex flex-wrap items-end gap-4">
+                <div className="min-w-48 flex-1">
+                  <p className="font-bold">{b.display_name}</p>
+                  <p className="text-sm text-slate-500">{b.payout_email ?? "Sin correo de PayPal"} · {b.sales} ventas</p>
+                  <p className="text-sm">Ganado {formatPrice(Number(b.earned_cents))} · Pagado {formatPrice(Number(b.paid_cents))} · <strong>Por pagar {formatPrice(due)}</strong></p>
+                </div>
+                <form action={recordPayout} className="flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="instructor_id" value={b.instructor_id} />
+                  <div><label className="label">Monto (USD)</label><input className="input w-28" name="amount" type="number" step="0.01" min="0.01" defaultValue={due ? (due / 100).toFixed(2) : ""} required /></div>
+                  <div><label className="label">Nota</label><input className="input w-40" name="note" placeholder="PayPal, enero" /></div>
+                  <button className="btn-secondary">Registrar pago</button>
+                </form>
+              </div>
+            );
+          })}
+          {list.length === 0 && <p className="text-sm text-slate-500">Todavía no hay ventas de instructores.</p>}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="text-xl font-bold">Últimas ventas</h2>
+        <div className="card mt-3 overflow-x-auto p-0">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-left text-slate-500"><tr><th className="p-3">Fecha</th><th className="p-3">Curso</th><th className="p-3">Estado</th><th className="p-3 text-right">Precio</th><th className="p-3 text-right">Instructor</th><th className="p-3 text-right">Plataforma</th><th className="p-3">Orden PayPal</th></tr></thead>
+            <tbody>
+              {(payments ?? []).map((p) => (
+                <tr key={p.id} className="border-t border-slate-100">
+                  <td className="p-3">{new Date(p.completed_at ?? p.created_at).toLocaleDateString("es")}</td>
+                  <td className="p-3">{p.course_title}</td>
+                  <td className="p-3">{{ completed: "Pagado", refunded: "Reembolsado", failed: "Rechazado" }[p.status as string] ?? p.status}</td>
+                  <td className="p-3 text-right">{formatPrice(p.amount_cents)}</td>
+                  <td className="p-3 text-right">{formatPrice(p.instructor_cents)}</td>
+                  <td className="p-3 text-right">{formatPrice(p.platform_cents)}</td>
+                  <td className="p-3 font-mono text-xs text-slate-500">{p.provider_order_id}</td>
+                </tr>
+              ))}
+              {(payments ?? []).length === 0 && <tr><td colSpan={7} className="p-4 text-slate-500">Todavía no hay ventas.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {(payouts ?? []).length > 0 && (
+        <section>
+          <h2 className="text-xl font-bold">Pagos registrados a instructores</h2>
+          <ul className="mt-3 space-y-2 text-sm">
+            {(payouts ?? []).map((p) => (
+              <li key={p.id} className="card flex flex-wrap items-center justify-between gap-3">
+                <span>{new Date(p.paid_at).toLocaleDateString("es")} · {nameOf.get(p.instructor_id) ?? "Instructor"} {p.note && <span className="text-slate-500">· {p.note}</span>}</span>
+                <span className="flex items-center gap-3">
+                  <strong>{formatPrice(p.amount_cents)}</strong>
+                  <form action={deletePayout}><input type="hidden" name="id" value={p.id} /><button className="text-xs text-red-600 hover:underline">Borrar</button></form>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

@@ -26,7 +26,11 @@ export async function saveCourse(formData: FormData) {
     what_you_learn: str(formData, "what_you_learn").slice(0, 4000),
     requirements: str(formData, "requirements").slice(0, 4000),
     promo_video_url: str(formData, "promo_video_url") || null,
+    price_cents: Math.round(Math.min(10000, Math.max(0, Number.parseFloat(str(formData, "price").replace(",", ".")) || 0)) * 100),
   };
+  if ((values.price_cents as number) > 0 && (values.price_cents as number) < 100) {
+    redirect(`${base}?error=${encodeURIComponent("El precio mínimo de un curso pagado es 1 USD.")}`);
+  }
   // Solo el administrador publica o despublica; para el instructor lo decide la revisión.
   if (area === "admin") values.published = formData.get("published") === "on";
   const { error } = await supabase.from("courses").update(values).eq("id", course.id);

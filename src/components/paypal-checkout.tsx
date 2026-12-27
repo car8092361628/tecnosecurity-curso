@@ -1,0 +1,91 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+
+type PayPalButtons = { render: (el: HTMLElement) => Promise<void>; close?: () => void };
+type PayPalSDK = {
+  Buttons: (opts: {
+    style?: Record<string, string>;
+    createOrder: () => Promise<string>;
+    onApprove: (data: { orderID: string }) => Promise<void>;
+    onError?: (err: unknown) => void;
+    onCancel?: () => void;
+  }) => PayPalButtons;
+};
+declare global {
+  interface Window { paypal?: PayPalSDK }
+}
+
+let sdkPromise: Promise<PayPalSDK> | null = null;
+function loadSdk(clientId: string) {
+  if (window.paypal) return Promise.resolve(window.paypal);
+  sdkPromise ??= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture&components=buttons&locale=es_ES`;
+    s.async = true;
+    s.onload = () => (window.paypal ? resolve(window.paypal) : reject(new Error("PayPal no cargó")));
+    s.onerror = () => { sdkPromise = null; reject(new Error("PayPal no cargó")); };
+    document.head.appendChild(s);
+  });
+  return sdkPromise;
+}
+
+/** Botones de PayPal (incluye "Tarjeta de débito o crédito"). El servidor crea y confirma la orden. */
+export function PayPalCheckout({ courseId, clientId }: { courseId: string; clientId: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let buttons: PayPalButtons | null = null;
+    let cancelled = false;
+    loadSdk(clientId)
+      .then((paypal) => {
+        if (cancelled || !ref.current) return;
+        buttons = paypal.Buttons({
+          style: { layout: "vertical", shape: "rect", label: "pay" },
+          createOrder: async () => {
+            setMessage("");
+            const res = await fetch("/api/paypal/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseId }) });
+            const data = (await res.json()) as { id?: string; error?: string };
+            if (!res.ok || !data.id) {
+              setMessage(data.error ?? "No se pudo iniciar el pago.");
+              throw new Error(data.error);
+            }
+            return data.id;
+          },
+          onApprove: async ({ orderID }) => {
+            setBusy(true);
+            const res = await fetch(`/api/paypal/orders/${encodeURIComponent(orderID)}/capture`, { method: "POST" });
+            const data = (await res.json()) as { redirect?: string; error?: string };
+            if (res.ok && data.redirect) {
+              router.push(data.redirect);
+              router.refresh();
+              return;
+            }
+            setBusy(false);
+            setMessage(data.error ?? "No se pudo confirmar el pago.");
+          },
+          onCancel: () => setMessage("Cancelaste el pago. No se te cobró nada."),
+          onError: () => setMessage((m) => m || "Hubo un problema con PayPal. Intenta de nuevo."),
+        });
+        return buttons.render(ref.current);
+      })
+      .catch(() => setMessage("No se pudo cargar PayPal. Revisa tu conexión o desactiva el bloqueador de anuncios."));
+    return () => {
+      cancelled = true;
+      buttons?.close?.();
+    };
+  }, [clientId, courseId, router]);
+
+  return (
+    <div className="rounded-xl bg-white p-3 text-slate-800">
+      {busy && <p className="mb-2 text-sm font-semibold">Confirmando tu pago…</p>}
+      <div ref={ref} className={busy ? "pointer-events-none opacity-50" : ""} />
+      {message && <p className="mt-2 text-sm text-red-700">{message}</p>}
+      <p className="mt-2 text-xs text-slate-500">Paga con tu cuenta PayPal o con tarjeta de débito o crédito, sin crear cuenta.</p>
+    </div>
+  );
+}

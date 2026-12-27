@@ -17,6 +17,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           Revisión{pending > 0 && <span className="ml-1 rounded-full bg-amber-500 px-2 py-0.5 text-xs text-white">{pending}</span>}
         </Link>
         <Link href="/admin/categorias" className="hover:text-brand-700">Categorías</Link>
+        <Link href="/admin/ventas" className="hover:text-brand-700">Ventas</Link>
         <Link href="/admin/certificados" className="hover:text-brand-700">Certificados</Link>
         <Link href="/admin/empresa" className="hover:text-brand-700">Mi empresa</Link>
         {profile?.is_super_admin && <Link href="/admin/empresas" className="ml-auto hover:text-brand-700">Todas las empresas</Link>}

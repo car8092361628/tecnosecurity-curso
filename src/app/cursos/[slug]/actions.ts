@@ -8,7 +8,7 @@ async function publishedCourse(slug: string) {
   const ctx = await requireUser(`/cursos/${slug}`);
   const { data: course } = await ctx.supabase
     .from("courses")
-    .select("id")
+    .select("id, price_cents")
     .eq("tenant_id", ctx.tenant.id)
     .eq("slug", slug)
     .eq("published", true)
@@ -21,6 +21,7 @@ async function publishedCourse(slug: string) {
 export async function enroll(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const { supabase, user, course } = await publishedCourse(slug);
+  if (course.price_cents > 0) redirect(`/cursos/${slug}`);
   const { error } = await supabase.from("enrollments").upsert({ user_id: user.id, course_id: course.id }, { ignoreDuplicates: true });
   if (error) redirect(`/cursos/${slug}?msg=${encodeURIComponent("No pudimos inscribirte. Intenta de nuevo.")}`);
   const { data: first } = await supabase.from("lessons").select("id").eq("course_id", course.id).order("position").limit(1).maybeSingle();

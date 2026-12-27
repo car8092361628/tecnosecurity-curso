@@ -23,7 +23,7 @@ Plataforma propia para publicar cursos de tecnología y seguridad, con lecciones
 ## Cómo ponerla en marcha
 
 1. Crea un proyecto gratis en [supabase.com](https://supabase.com).
-2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) luego con [`supabase/instructores.sql`](supabase/instructores.sql) luego con [`supabase/catalogo.sql`](supabase/catalogo.sql) y por último con [`supabase/creador.sql`](supabase/creador.sql) (este también crea el bucket privado `course-files` en Storage). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`.
+2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) luego con [`supabase/instructores.sql`](supabase/instructores.sql) luego con [`supabase/catalogo.sql`](supabase/catalogo.sql) luego con [`supabase/creador.sql`](supabase/creador.sql) (este también crea el bucket privado `course-files` en Storage) y por último con [`supabase/cobros.sql`](supabase/cobros.sql). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`.
 3. Copia `.env.example` como `.env.local` y completa `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (en Supabase: **Project Settings → API**).
 4. Instala y arranca:
 
@@ -72,6 +72,21 @@ La plataforma puede servir a varias empresas a la vez. Cada empresa tiene su pro
 - La nota se calcula en la base de datos; el navegador nunca recibe las respuestas correctas. Al aprobar se emite el certificado con QR al instante, con el prefijo de la empresa.
 - En la tabla de resultados puedes **dar otro intento** a un alumno que reprobó.
 - `examenes.sql` se puede volver a ejecutar sin perder datos.
+
+## Cobros (PayPal y tarjeta)
+
+Cada curso tiene un precio en dólares (0 = gratis). El alumno paga con el botón de PayPal, que también acepta tarjeta de débito o crédito sin crear cuenta. El servidor crea la orden con el precio de la base de datos, confirma el cobro con PayPal y recién entonces inscribe al alumno. El contenido de las lecciones solo lo ven los inscritos (o las de vista previa).
+
+De cada venta, el instructor recibe el porcentaje que fijes en **Admin → Ventas** (70% por defecto) y el resto queda para la plataforma. Los cursos sin instructor dejan el 100% a la plataforma. Tú pagas a cada instructor por PayPal a su correo y registras el pago en esa misma página; el instructor ve sus ventas y su saldo en **Instructor → Mis ventas**.
+
+### Configurar PayPal (una sola vez)
+
+1. Entra a [developer.paypal.com](https://developer.paypal.com) con tu cuenta PayPal (de preferencia una cuenta Business) → **Apps & Credentials** → pestaña **Sandbox** → **Create App**. Copia el **Client ID** y el **Secret**.
+2. En la app, en **Webhooks** → **Add Webhook**, pon `https://TU-SITIO/api/paypal/webhook` y marca `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.REFUNDED` y `PAYMENT.CAPTURE.REVERSED`. Copia el **Webhook ID**.
+3. En Supabase → **Project Settings → API Keys**, copia la clave **service_role / secret**. No la compartas con nadie.
+4. En Vercel → tu proyecto → **Settings → Environment Variables**, agrega: `PAYPAL_ENV=sandbox`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `NEXT_PUBLIC_PAYPAL_CLIENT_ID` (el mismo Client ID), `PAYPAL_WEBHOOK_ID` y `SUPABASE_SERVICE_ROLE_KEY`. Luego **Redeploy**.
+5. Prueba una compra con una cuenta de comprador de prueba (Sandbox → **Accounts**).
+6. Para cobrar de verdad, repite los pasos 1 y 2 en la pestaña **Live**, cambia las variables y pon `PAYPAL_ENV=live`.
 
 ## Creador de cursos
 

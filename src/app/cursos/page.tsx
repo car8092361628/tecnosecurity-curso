@@ -19,6 +19,11 @@ const DURATIONS = [
   ["medio", "De 5 a 20 horas"],
   ["largo", "Más de 20 horas"],
 ] as const;
+const PRICES = [
+  ["", "Gratis y pagados"],
+  ["gratis", "Solo gratis"],
+  ["pago", "Solo pagados"],
+] as const;
 const SORTS = [
   ["populares", "Más populares"],
   ["valorados", "Mejor valorados"],
@@ -35,6 +40,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/cursos">
   const level = one(sp.nivel);
   const duration = one(sp.duracion);
   const sort = one(sp.orden) || "populares";
+  const price = one(sp.precio);
 
   const supabase = await createClient();
   const tenant = await getTenant();
@@ -43,7 +49,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/cursos">
 
   let query = supabase
     .from("courses")
-    .select("id, slug, title, summary, image_url, level, estimated_hours, instructor_id, created_at")
+    .select("id, slug, title, summary, image_url, level, estimated_hours, instructor_id, created_at, price_cents")
     .eq("tenant_id", tenant.id)
     .eq("published", true);
   if (q) {
@@ -53,6 +59,8 @@ export default async function CatalogPage({ searchParams }: PageProps<"/cursos">
   }
   if (category) query = query.eq("category_id", category.id);
   if (["principiante", "intermedio", "avanzado"].includes(level)) query = query.in("level", [level, "todos"]);
+  if (price === "gratis") query = query.eq("price_cents", 0);
+  if (price === "pago") query = query.gt("price_cents", 0);
   if (duration === "corto") query = query.lt("estimated_hours", 5);
   if (duration === "medio") query = query.gte("estimated_hours", 5).lte("estimated_hours", 20);
   if (duration === "largo") query = query.gt("estimated_hours", 20);
@@ -63,7 +71,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/cursos">
   if (sort === "valorados") courses.sort((a, b) => (Number(b.rating_avg) || 0) - (Number(a.rating_avg) || 0) || b.rating_count - a.rating_count);
 
   const link = (changes: Record<string, string>) => {
-    const p = new URLSearchParams({ q, categoria: cat, nivel: level, duracion: duration, orden: sort, ...changes });
+    const p = new URLSearchParams({ q, categoria: cat, nivel: level, duracion: duration, precio: price, orden: sort, ...changes });
     for (const [k, v] of [...p.entries()]) if (!v || (k === "orden" && v === "populares")) p.delete(k);
     const s = p.toString();
     return s ? `/cursos?${s}` : "/cursos";
@@ -80,6 +88,9 @@ export default async function CatalogPage({ searchParams }: PageProps<"/cursos">
         </select>
         <select className="input w-auto" name="duracion" defaultValue={duration}>
           {DURATIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <select className="input w-auto" name="precio" defaultValue={price}>
+          {PRICES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <select className="input w-auto" name="orden" defaultValue={sort}>
           {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Stars } from "@/components/stars";
+import { formatPrice } from "@/lib/paypal";
 
 export type CourseCardData = {
   id: string;
@@ -13,6 +14,7 @@ export type CourseCardData = {
   rating_avg?: number | null;
   rating_count?: number;
   students?: number;
+  price_cents?: number;
 };
 
 const LEVEL: Record<string, string> = { principiante: "Principiante", intermedio: "Intermedio", avanzado: "Avanzado", todos: "Todos los niveles" };
@@ -32,6 +34,7 @@ export function CourseCard({ c }: { c: CourseCardData }) {
         <p className="mt-2 line-clamp-2 text-sm text-slate-600">{c.summary}</p>
         <div className="mt-auto pt-3">
           {!!c.rating_count && <Stars value={Number(c.rating_avg)} count={c.rating_count} />}
+          {c.price_cents !== undefined && <p className="mt-1 font-bold">{formatPrice(c.price_cents)}</p>}
           <p className="mt-1 text-xs text-slate-500">
             {[c.level ? LEVEL[c.level] : null, c.estimated_hours ? `${c.estimated_hours} h` : null, c.students ? `${c.students} alumnos` : null].filter(Boolean).join(" · ")}
           </p>
