@@ -1,3 +1,4 @@
+import { siteLink } from "@/lib/tenant";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -101,11 +102,14 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
             <div className="mt-3 flex flex-wrap gap-2">
               {app.kind === "company" ? (
                 <>
-                  <Link className="btn" href="/admin/empresa">Personalizar mi empresa</Link>
-                  {tenantData && <span className="self-center">Dirección interna: <strong>{tenantData.slug}</strong></span>}
+                  <Link className="btn" href="/primeros-pasos">Configurar mi sitio paso a paso</Link>
+                  {tenantData && <Link className="btn btn-secondary" href={siteLink(tenantData.slug)}>Ver mi sitio</Link>}
                 </>
               ) : (
-                <Link className="btn" href="/instructor">Ir a mi panel de instructor</Link>
+                <>
+                  <Link className="btn" href="/primeros-pasos">Configurar mi perfil paso a paso</Link>
+                  <Link className="btn btn-secondary" href="/instructor">Ir a mi panel de instructor</Link>
+                </>
               )}
             </div>
           )}

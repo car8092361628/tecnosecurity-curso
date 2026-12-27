@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
+import { OnboardingBanner } from "@/components/onboarding-banner";
 
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
-  const { supabase, tenant, profile } = await requireAdmin();
+  const { supabase, tenant, profile, user } = await requireAdmin();
   const [{ count: pendingInstructors }, { count: pendingCourses }] = await Promise.all([
     supabase.from("instructors").select("user_id", { count: "exact", head: true }).eq("tenant_id", tenant.id).eq("status", "pending"),
     supabase.from("courses").select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id).eq("review_status", "review"),
@@ -29,6 +30,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           </>
         )}
       </nav>
+      <OnboardingBanner supabase={supabase} userId={user.id} kind="company" slug={tenant.slug} />
       {children}
     </div>
   );
