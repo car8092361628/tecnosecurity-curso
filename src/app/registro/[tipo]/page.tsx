@@ -66,7 +66,10 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
   const files = (filesData ?? []) as ApplicationFile[];
   const events = (eventsData ?? []) as ApplicationEvent[];
   const editable = !app || isEditable(app.status);
-  const v = (k: keyof Application) => (app ? String(app[k] ?? "") : "");
+  // Antes de guardar la solicitud, usa el nombre de empresa que escribió al crear la cuenta.
+  const signupCompany = typeof user.user_metadata?.company_name === "string" ? user.user_metadata.company_name : "";
+  const v = (k: keyof Application) =>
+    app ? String(app[k] ?? "") : kind === "company" && (k === "trade_name" || k === "legal_name") ? signupCompany : "";
   const faltan = typeof sp.faltan === "string" ? sp.faltan.split("\n").filter(Boolean) : [];
   const needsLetter = kind === "company" && app && isFreeEmail(app.contact_email);
   const fileKinds = FILES_BY_KIND[kind].filter((k) => k !== "authorization_letter" || needsLetter || files.some((f) => f.kind === k));

@@ -25,6 +25,10 @@ export async function signUp(formData: FormData) {
   const tenant = await getTenant();
   const role = String(formData.get("role") ?? "alumno");
   // Instructor y empresa siguen a su solicitud; el alumno vuelve a donde estaba.
+  const companyName = String(formData.get("company_name") ?? "").trim().slice(0, 80);
+  if (role === "empresa" && companyName.length < 2) {
+    redirect(`/login?mode=registro&role=empresa&error=${encodeURIComponent("Escribe el nombre de la empresa.")}`);
+  }
   const next = role === "instructor" || role === "empresa" ? `/registro/${role}` : safeNext(formData.get("next"));
   const { data, error } = await supabase.auth.signUp({
     email: String(formData.get("email") ?? ""),
@@ -33,6 +37,7 @@ export async function signUp(formData: FormData) {
       data: {
         first_name: String(formData.get("first_name") ?? "").trim(),
         last_name: String(formData.get("last_name") ?? "").trim(),
+        ...(role === "empresa" ? { company_name: companyName } : {}),
         // El alumno queda inscrito en la empresa del sitio donde se registró.
         tenant_id: tenant.id,
       },

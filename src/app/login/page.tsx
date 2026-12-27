@@ -27,7 +27,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <h1 className="text-2xl font-bold">{mode === "registro" ? "Crea tu cuenta" : "Entra a tu cuenta"}</h1>
         {error && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {info && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">{info}</p>}
-        <form action={mode === "registro" ? signUp : signIn} className="mt-6 space-y-4">
+        <form action={mode === "registro" ? signUp : signIn} className="group/form mt-6 space-y-4">
           <input type="hidden" name="next" value={next} />
           {mode === "registro" && (
             <fieldset>
@@ -45,6 +45,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
               </div>
               <p className="mt-2 text-xs text-slate-500">Instructores y empresas llenan después una solicitud con sus documentos, y la aprobamos.</p>
             </fieldset>
+          )}
+          {mode === "registro" && (
+            <div className="hidden group-has-[input[value=empresa]:checked]/form:block">
+              <label className="label" htmlFor="company_name">Nombre de la empresa</label>
+              <input className="input" id="company_name" name="company_name" maxLength={80} placeholder="Ej.: Demo S.R.L." />
+              <p className="mt-3 text-sm font-semibold text-slate-700">Datos de la persona responsable</p>
+            </div>
           )}
           {mode === "registro" && (
             <div className="grid grid-cols-2 gap-3">
