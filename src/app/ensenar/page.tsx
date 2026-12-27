@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getCurrentUser, getMyInstructor } from "@/lib/auth";
+import { DEFAULT_TENANT_SLUG } from "@/lib/tenant";
 import { saveInstructorProfile } from "./actions";
 
 export const metadata = { title: "Enseña en la plataforma" };
@@ -30,7 +31,14 @@ export default async function TeachPage({ searchParams }: PageProps<"/ensenar">)
       </section>
 
       <div className="mx-auto max-w-2xl px-4 py-12">
-        {!user ? (
+        {!me && tenant.slug === DEFAULT_TENANT_SLUG ? (
+          // En el catálogo central, los instructores independientes pasan por la validación completa.
+          <div className="card text-center">
+            <h2 className="text-xl font-bold">Regístrate como instructor independiente</h2>
+            <p className="mt-2 text-slate-600">Llena tus datos, tu identificación, tu cuenta PayPal y una lección de muestra. Revisamos tu solicitud y te avisamos aquí.</p>
+            <Link className="btn mt-4" href={user ? "/registro/instructor" : "/login?mode=registro&next=/registro/instructor"}>Empezar mi registro</Link>
+          </div>
+        ) : !user ? (
           <div className="card text-center">
             <p>Para enviar tu solicitud necesitas una cuenta.</p>
             <Link className="btn mt-4" href="/login?mode=registro&next=/ensenar">Crear cuenta</Link>

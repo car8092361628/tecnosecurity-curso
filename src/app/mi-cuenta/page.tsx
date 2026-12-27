@@ -54,6 +54,10 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
       <h1 className="text-3xl font-bold">Hola, {profile?.first_name || user.email}</h1>
       {sp.ok === "contrasena" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Tu contraseña se cambió correctamente.</p>}
 
+      <p className="mt-4 text-sm text-slate-600">
+        ¿Quieres registrar tu empresa o vender tus cursos? <Link className="font-semibold text-brand-700" href="/registro">Ver mis solicitudes de registro</Link>
+      </p>
+
       <h2 className="mt-10 text-xl font-bold">Mis cursos</h2>
       {courses.size === 0 ? (
         <p className="mt-2 text-slate-600">Aún no empiezas ningún curso. <Link className="font-semibold text-brand-700" href="/cursos">Ver cursos</Link></p>

@@ -1,0 +1,260 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { LocalTime } from "@/components/local-time";
+import { ApplicationFileUpload } from "@/components/application-file-upload";
+import {
+  APPLICATION_FIELDS, COUNTRIES, EVENT_LABEL, FILES_BY_KIND, FILE_HINT, FILE_LABEL, ID_TYPES, STATUS_CLASS, STATUS_LABEL,
+  isEditable, isFreeEmail, type Application, type ApplicationEvent, type ApplicationFile,
+} from "@/lib/registro";
+import { deleteDraft, removeApplicationFile, saveApplication, submitApplication } from "../actions";
+
+export const metadata = { title: "Mi solicitud" };
+
+const STATUS_TEXT: Record<Application["status"], string> = {
+  draft: "Completa tus datos y documentos, y envía la solicitud cuando esté lista. Puedes guardar y seguir después.",
+  submitted: "Recibimos tu solicitud. La revisaremos pronto y verás aquí la respuesta.",
+  in_review: "Estamos revisando tu solicitud.",
+  approved: "¡Tu solicitud fue aprobada!",
+  rejected: "Tu solicitud no fue aprobada.",
+  needs_changes: "Necesitamos que corrijas algo antes de aprobar tu solicitud.",
+  suspended: "Tu cuenta está suspendida.",
+};
+
+export default async function ApplicationPage({ params, searchParams }: PageProps<"/registro/[tipo]">) {
+  const { tipo } = await params;
+  const sp = await searchParams;
+  const kind = tipo === "empresa" ? "company" : tipo === "instructor" ? "instructor" : null;
+  if (!kind) notFound();
+  const { supabase, user } = await requireUser(`/registro/${tipo}`);
+
+  const { data: list } = await supabase
+    .from("applications")
+    .select(APPLICATION_FIELDS)
+    .eq("user_id", user.id)
+    .eq("kind", kind)
+    .order("created_at", { ascending: false })
+    .limit(5);
+  const all = (list ?? []) as Application[];
+  const open = all.find((a) => a.status !== "rejected") ?? null;
+  const lastRejected = !open ? all.find((a) => a.status === "rejected") ?? null : null;
+  const app = open;
+  const shown = app ?? lastRejected;
+
+  const [{ data: filesData }, { data: eventsData }, { data: tenantData }] = await Promise.all([
+    app ? supabase.from("application_files").select("id, kind, path, name, created_at").eq("application_id", app.id).order("created_at") : Promise.resolve({ data: [] }),
+    shown ? supabase.from("application_events").select("id, action, note, created_at, actor").eq("application_id", shown.id).order("created_at") : Promise.resolve({ data: [] }),
+    app?.status === "approved" && app.kind === "company" && app.tenant_id
+      ? supabase.from("tenants").select("slug").eq("id", app.tenant_id).maybeSingle<{ slug: string }>()
+      : Promise.resolve({ data: null }),
+  ]);
+  const files = (filesData ?? []) as ApplicationFile[];
+  const events = (eventsData ?? []) as ApplicationEvent[];
+  const editable = !app || isEditable(app.status);
+  const v = (k: keyof Application) => (app ? String(app[k] ?? "") : "");
+  const faltan = typeof sp.faltan === "string" ? sp.faltan.split("\n").filter(Boolean) : [];
+  const needsLetter = kind === "company" && app && isFreeEmail(app.contact_email);
+  const fileKinds = FILES_BY_KIND[kind].filter((k) => k !== "authorization_letter" || needsLetter || files.some((f) => f.kind === k));
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-10">
+      <Link href="/registro" className="text-sm text-brand-700 hover:underline">← Registro</Link>
+      <h1 className="mt-2 text-3xl font-bold">{kind === "company" ? "Registrar mi empresa" : "Ser instructor independiente"}</h1>
+
+      {shown && (
+        <div className={`mt-6 rounded-xl p-4 text-sm ${STATUS_CLASS[shown.status]}`}>
+          <p className="font-semibold">Estado: {STATUS_LABEL[shown.status]}</p>
+          <p className="mt-1">{STATUS_TEXT[shown.status]}</p>
+          {shown.decision_note && <p className="mt-2 whitespace-pre-line">Mensaje del administrador: {shown.decision_note}</p>}
+          {lastRejected && <p className="mt-2">Puedes enviar una solicitud nueva con los datos corregidos.</p>}
+          {app?.status === "approved" && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {app.kind === "company" ? (
+                <>
+                  <Link className="btn" href="/admin/empresa">Personalizar mi empresa</Link>
+                  {tenantData && <span className="self-center">Dirección interna: <strong>{tenantData.slug}</strong></span>}
+                </>
+              ) : (
+                <Link className="btn" href="/instructor">Ir a mi panel de instructor</Link>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {sp.ok === "guardado" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Datos guardados. Ahora adjunta tus documentos.</p>}
+      {sp.ok === "enviada" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">¡Solicitud enviada!</p>}
+      {typeof sp.error === "string" && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{sp.error}</p>}
+
+      {/* 1. Datos */}
+      <form id="datos" action={saveApplication} className="card mt-6 space-y-4">
+        <input type="hidden" name="tipo" value={tipo} />
+        <input type="hidden" name="id" value={app?.id ?? ""} />
+        <h2 className="text-xl font-bold">1. Datos {kind === "company" ? "de la empresa" : "personales"}</h2>
+        <fieldset disabled={!editable} className="space-y-4">
+          {kind === "company" ? (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><label className="label" htmlFor="legal_name">Razón social</label><input className="input" id="legal_name" name="legal_name" maxLength={160} placeholder="Demo S.R.L." defaultValue={v("legal_name")} /></div>
+                <div><label className="label" htmlFor="trade_name">Nombre comercial</label><input className="input" id="trade_name" name="trade_name" maxLength={80} placeholder="Demo" defaultValue={v("trade_name")} /></div>
+              </div>
+              <div>
+                <label className="label" htmlFor="desired_slug">Dirección corta deseada</label>
+                <input className="input" id="desired_slug" name="desired_slug" maxLength={40} pattern="[a-z0-9-]{3,40}" placeholder="demo" defaultValue={v("desired_slug")} />
+                <p className="mt-1 text-xs text-slate-500">Solo minúsculas, números y guiones. Será la dirección de tu sitio, por ejemplo demo.tu-dominio.com.</p>
+              </div>
+            </>
+          ) : (
+            <>
+              <div><label className="label" htmlFor="display_name">Nombre completo (como en tu cédula)</label><input className="input" id="display_name" name="display_name" maxLength={80} defaultValue={v("display_name")} /></div>
+              <div><label className="label" htmlFor="specialty">Especialidad</label><input className="input" id="specialty" name="specialty" maxLength={120} placeholder="Redes, hacking ético, cámaras de seguridad…" defaultValue={v("specialty")} /></div>
+              <div><label className="label" htmlFor="bio">Sobre ti</label><textarea className="input" id="bio" name="bio" rows={5} maxLength={4000} placeholder="Tu experiencia y lo que enseñarás (al menos 50 caracteres)." defaultValue={v("bio")} /></div>
+            </>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label className="label" htmlFor="country">País</label>
+              <select className="input" id="country" name="country" defaultValue={v("country") || "BO"}>
+                {COUNTRIES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="id_type">Tipo de identificación</label>
+              <select className="input" id="id_type" name="id_type" defaultValue={v("id_type") || (kind === "company" ? "NIT" : "CI")}>
+                {ID_TYPES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="id_number">Número</label>
+              <input className="input" id="id_number" name="id_number" maxLength={40} placeholder={kind === "company" ? "1234567019" : "1234567 LP"} defaultValue={v("id_number")} />
+            </div>
+          </div>
+          <p className="-mt-2 text-xs text-slate-500">El número debe ser único en la plataforma. Lo comparamos con el documento que adjuntes.</p>
+
+          {kind === "company" && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><label className="label" htmlFor="registration_number">Matrícula de comercio (opcional)</label><input className="input" id="registration_number" name="registration_number" maxLength={40} defaultValue={v("registration_number")} /></div>
+                <div><label className="label" htmlFor="billing_address">Dirección fiscal (facturación)</label><input className="input" id="billing_address" name="billing_address" maxLength={240} defaultValue={v("billing_address")} /></div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><label className="label" htmlFor="legal_rep_name">Representante legal</label><input className="input" id="legal_rep_name" name="legal_rep_name" maxLength={120} defaultValue={v("legal_rep_name")} /></div>
+                <div><label className="label" htmlFor="legal_rep_id">Cédula del representante legal</label><input className="input" id="legal_rep_id" name="legal_rep_id" maxLength={30} defaultValue={v("legal_rep_id")} /></div>
+              </div>
+            </>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="contact_email">Correo de contacto</label>
+              <input className="input" id="contact_email" name="contact_email" type="email" maxLength={160} defaultValue={v("contact_email") || user.email || ""} />
+              {kind === "company" && <p className="mt-1 text-xs text-slate-500">Mejor con el dominio de tu empresa. Con Gmail u Hotmail te pediremos una carta de autorización.</p>}
+            </div>
+            <div><label className="label" htmlFor="phone">Teléfono o WhatsApp</label><input className="input" id="phone" name="phone" type="tel" maxLength={30} placeholder="+591 70000000" defaultValue={v("phone")} /></div>
+          </div>
+          {kind === "instructor" && (
+            <div>
+              <label className="label" htmlFor="paypal_email">Correo de tu cuenta PayPal</label>
+              <input className="input" id="paypal_email" name="paypal_email" type="email" maxLength={160} defaultValue={v("paypal_email")} />
+              <p className="mt-1 text-xs text-slate-500">Ahí recibirás tus ventas. El nombre de la cuenta debe coincidir con el de tu cédula.</p>
+            </div>
+          )}
+
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="terms_accepted" defaultChecked={app?.terms_accepted} className="mt-1" />
+            <span>Declaro que los datos son verdaderos y acepto los términos y condiciones de la plataforma.</span>
+          </label>
+          {kind === "instructor" && (
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="copyright_accepted" defaultChecked={app?.copyright_accepted} className="mt-1" />
+              <span>Declaro que el contenido de mis cursos es propio o tengo permiso para usarlo, y respondo por los derechos de autor.</span>
+            </label>
+          )}
+        </fieldset>
+        {editable && <button className="btn w-full">{app ? "Guardar cambios" : "Guardar y continuar"}</button>}
+      </form>
+
+      {/* 2. Documentos */}
+      <section id="documentos" className="card mt-6 space-y-4">
+        <h2 className="text-xl font-bold">2. Documentos</h2>
+        {!app ? (
+          <p className="text-sm text-slate-600">Guarda primero tus datos para poder adjuntar documentos.</p>
+        ) : (
+          <>
+            <p className="text-sm text-slate-600">Quedan privados: solo los ves tú y el administrador de la plataforma.</p>
+            {fileKinds.map((k) => {
+              const mine = files.filter((f) => f.kind === k);
+              return (
+                <div key={k} className="rounded-lg border border-slate-200 p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold">{FILE_LABEL[k]} {mine.length > 0 && <span className="text-brand-700">✓</span>}</p>
+                      <p className="text-xs text-slate-500">{FILE_HINT[k]}</p>
+                    </div>
+                    {editable && <ApplicationFileUpload applicationId={app.id} kind={k} />}
+                  </div>
+                  {mine.length > 0 && (
+                    <ul className="mt-2 space-y-1 text-sm">
+                      {mine.map((f) => (
+                        <li key={f.id} className="flex items-center gap-3">
+                          <span>📎 {f.name || "archivo"}</span>
+                          {editable && (
+                            <form action={removeApplicationFile}>
+                              <input type="hidden" name="tipo" value={tipo} />
+                              <input type="hidden" name="file_id" value={f.id} />
+                              <button className="text-red-600 hover:underline">Quitar</button>
+                            </form>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+          </>
+        )}
+      </section>
+
+      {/* 3. Enviar */}
+      {app && editable && (
+        <section id="enviar" className="card mt-6 space-y-3">
+          <h2 className="text-xl font-bold">3. Enviar</h2>
+          {faltan.length > 0 && (
+            <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+              <p className="font-semibold">Antes de enviar falta:</p>
+              <ul className="mt-1 list-inside list-disc">{faltan.map((f) => <li key={f}>{f}</li>)}</ul>
+            </div>
+          )}
+          <p className="text-sm text-slate-600">Guarda tus cambios antes de enviar. Revisamos que todo esté completo y que la identificación no esté registrada por otra {kind === "company" ? "empresa" : "persona"}.</p>
+          <form action={submitApplication}>
+            <input type="hidden" name="tipo" value={tipo} />
+            <input type="hidden" name="id" value={app.id} />
+            <button className="btn w-full">Enviar solicitud</button>
+          </form>
+          {app.status === "draft" && (
+            <form action={deleteDraft} className="text-center">
+              <input type="hidden" name="tipo" value={tipo} />
+              <input type="hidden" name="id" value={app.id} />
+              <button className="text-sm text-red-600 hover:underline">Borrar este borrador</button>
+            </form>
+          )}
+        </section>
+      )}
+
+      {events.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-lg font-bold">Historial</h2>
+          <ul className="mt-2 space-y-1 text-sm text-slate-600">
+            {events.map((e) => (
+              <li key={e.id}>
+                <LocalTime value={e.created_at} short /> · {EVENT_LABEL[e.action] ?? e.action}
+                {e.note && <> · “{e.note}”</>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

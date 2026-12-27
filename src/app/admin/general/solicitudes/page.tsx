@@ -2,7 +2,7 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { LocalTime } from "@/components/local-time";
 import { deleteLead, updateLead } from "../actions";
 
-export const metadata = { title: "Solicitudes de empresas" };
+export const metadata = { title: "Contactos de empresas" };
 
 type Lead = {
   id: number;
