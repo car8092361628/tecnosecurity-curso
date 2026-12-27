@@ -10,7 +10,7 @@ export type Profile = {
   is_super_admin: boolean;
 };
 
-export type Role = "admin" | "student" | null;
+export type Role = "admin" | "instructor" | "student" | null;
 
 export const getCurrentUser = cache(async () => {
   const supabase = await createClient();
@@ -22,7 +22,7 @@ export const getCurrentUser = cache(async () => {
 
   const [{ data: profile }, { data: membership }] = await Promise.all([
     supabase.from("profiles").select("id, first_name, last_name, is_super_admin").eq("id", user.id).maybeSingle<Profile>(),
-    supabase.from("memberships").select("role").eq("user_id", user.id).eq("tenant_id", tenant.id).maybeSingle<{ role: "admin" | "student" }>(),
+    supabase.from("memberships").select("role").eq("user_id", user.id).eq("tenant_id", tenant.id).maybeSingle<{ role: "admin" | "instructor" | "student" }>(),
   ]);
   // Quien ya tiene cuenta y entra al sitio de otra empresa queda inscrito como alumno de ella.
   if (!membership && tenant.id && !profile?.is_super_admin) await supabase.rpc("join_tenant", { p_tenant: tenant.id });
