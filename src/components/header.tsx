@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getMyInstructor } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { signOut } from "@/app/login/actions";
 
 export async function Header() {
   const ctx = isSupabaseConfigured() ? await getCurrentUser() : null;
+  const instructor = ctx?.user ? await getMyInstructor() : null;
   const tenant = ctx?.tenant;
   const name = tenant?.name ?? "TecnoSecurity";
   const logo = tenant ? tenant.logo_url : "/logo.png";
@@ -22,6 +23,11 @@ export async function Header() {
         <nav className="flex items-center gap-4 text-sm">
           <Link href="/#cursos" className="hover:text-brand-600">Cursos</Link>
           <Link href="/verificar" className="hover:text-brand-600">Verificar</Link>
+          {instructor?.status === "approved" ? (
+            <Link href="/instructor" className="hover:text-brand-600">Instructor</Link>
+          ) : (
+            <Link href="/ensenar" className="hover:text-brand-600">Enseñar</Link>
+          )}
           {ctx?.isTenantAdmin && <Link href="/admin" className="hover:text-brand-600">Administrar</Link>}
           {ctx?.user ? (
             <>

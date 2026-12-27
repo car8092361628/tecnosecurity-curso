@@ -23,7 +23,7 @@ Plataforma propia para publicar cursos de tecnología y seguridad, con lecciones
 ## Cómo ponerla en marcha
 
 1. Crea un proyecto gratis en [supabase.com](https://supabase.com).
-2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) y luego con [`supabase/examenes.sql`](supabase/examenes.sql). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`.
+2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) y por último con [`supabase/instructores.sql`](supabase/instructores.sql). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`.
 3. Copia `.env.example` como `.env.local` y completa `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (en Supabase: **Project Settings → API**).
 4. Instala y arranca:
 
@@ -72,6 +72,14 @@ La plataforma puede servir a varias empresas a la vez. Cada empresa tiene su pro
 - La nota se calcula en la base de datos; el navegador nunca recibe las respuestas correctas. Al aprobar se emite el certificado con QR al instante, con el prefijo de la empresa.
 - En la tabla de resultados puedes **dar otro intento** a un alumno que reprobó.
 - `examenes.sql` se puede volver a ejecutar sin perder datos.
+
+## Instructores
+
+- Cualquier persona con cuenta puede pedir ser instructor en **Enseñar** (`/ensenar`).
+- El administrador aprueba o rechaza las solicitudes en **Administrar → Revisión**. Un rechazo lleva un motivo, y el instructor puede corregir su perfil y volver a enviarlo.
+- El instructor aprobado crea cursos en su panel (`/instructor`), con lecciones y examen final, y los **envía a revisión**. No puede publicarlos por su cuenta: la base de datos lo impide.
+- El administrador aprueba el curso (se publica) o lo devuelve con comentarios.
+- Cada instructor tiene un perfil público en `/instructores/<nombre>`, y su tarjeta aparece en la página de sus cursos.
 
 ## Publicar en internet
 

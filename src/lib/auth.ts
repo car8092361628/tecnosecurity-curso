@@ -50,3 +50,62 @@ export async function requireSuperAdmin() {
   if (!ctx.profile?.is_super_admin) redirect("/");
   return ctx;
 }
+
+export type Instructor = {
+  user_id: string;
+  tenant_id: string;
+  slug: string;
+  display_name: string;
+  headline: string;
+  specialty: string;
+  bio: string;
+  photo_url: string | null;
+  website: string | null;
+  status: "pending" | "approved" | "rejected";
+  review_note: string;
+};
+
+/** Perfil de instructor del usuario actual en la empresa del sitio (o null). */
+export const getMyInstructor = cache(async () => {
+  const { supabase, user, tenant } = await getCurrentUser();
+  if (!user) return null;
+  const { data } = await supabase
+    .from("instructors")
+    .select("user_id, tenant_id, slug, display_name, headline, specialty, bio, photo_url, website, status, review_note")
+    .eq("user_id", user.id)
+    .eq("tenant_id", tenant.id)
+    .maybeSingle<Instructor>();
+  return data;
+});
+
+/** Instructor aprobado en la empresa del sitio actual. */
+export async function requireInstructor() {
+  const ctx = await requireUser("/instructor");
+  const instructor = await getMyInstructor();
+  if (instructor?.status !== "approved") redirect("/ensenar");
+  return { ...ctx, instructor };
+}
+
+export type EditorArea = "admin" | "instructor";
+
+/**
+ * Quien puede editar un curso: el administrador de la empresa o su instructor dueño.
+ * `area` dice desde qué panel se edita, para volver al mismo lugar.
+ */
+export async function requireCourseEditor(courseId: string, area: EditorArea) {
+  const ctx = await requireUser(area === "admin" ? "/admin" : "/instructor");
+  const { data: course } = await ctx.supabase
+    .from("courses")
+    .select("id, slug, title, instructor_id, review_status, published")
+    .eq("id", courseId)
+    .eq("tenant_id", ctx.tenant.id)
+    .maybeSingle<{ id: string; slug: string; title: string; instructor_id: string | null; review_status: string; published: boolean }>();
+  const fallback = area === "admin" ? "/admin" : "/instructor";
+  if (!course) redirect(fallback);
+  const isOwner = course.instructor_id === ctx.user.id && (await getMyInstructor())?.status === "approved";
+  if (area === "admin" ? !ctx.isTenantAdmin : !isOwner) redirect(fallback);
+  const base = area === "admin" ? `/admin/cursos/${course.id}` : `/instructor/cursos/${course.id}`;
+  return { ...ctx, course, isOwner, area, base };
+}
+
+export const parseArea = (value: FormDataEntryValue | null): EditorArea => (value === "instructor" ? "instructor" : "admin");

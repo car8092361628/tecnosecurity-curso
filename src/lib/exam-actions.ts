@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/auth";
+import { parseArea, requireCourseEditor } from "@/lib/auth";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const int = (f: FormData, k: string, fallback: number, min: number, max: number) => {
@@ -10,25 +10,16 @@ const int = (f: FormData, k: string, fallback: number, min: number, max: number)
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };
 
-/** Comprueba que el curso es de la empresa del sitio actual y devuelve su examen (si existe). */
-async function ownCourse(courseId: string) {
-  const ctx = await requireAdmin();
-  const { data: course } = await ctx.supabase
-    .from("courses")
-    .select("id")
-    .eq("id", courseId)
-    .eq("tenant_id", ctx.tenant.id)
-    .maybeSingle();
-  if (!course) redirect("/admin");
+/** Admin de la empresa o instructor dueño del curso; devuelve también su examen (si existe). */
+async function ownCourse(courseId: string, formData: FormData) {
+  const ctx = await requireCourseEditor(courseId, parseArea(formData.get("area")));
   const { data: exam } = await ctx.supabase.from("exams").select("id").eq("course_id", courseId).maybeSingle();
-  return { ...ctx, examId: exam?.id as string | undefined };
+  return { ...ctx, examId: exam?.id as string | undefined, back: (qs = "") => `${ctx.base}/examen${qs}` };
 }
-
-const back = (courseId: string, qs = "") => `/admin/cursos/${courseId}/examen${qs}`;
 
 export async function saveExam(formData: FormData) {
   const courseId = str(formData, "course_id");
-  const { supabase, examId } = await ownCourse(courseId);
+  const { supabase, examId, back } = await ownCourse(courseId, formData);
   const values = {
     title: str(formData, "title") || "Examen final",
     instructions: str(formData, "instructions"),
@@ -43,9 +34,9 @@ export async function saveExam(formData: FormData) {
   const { error } = examId
     ? await supabase.from("exams").update(values).eq("id", examId)
     : await supabase.from("exams").insert({ ...values, course_id: courseId });
-  if (error) redirect(back(courseId, `?error=${encodeURIComponent(error.message)}`));
+  if (error) redirect(back(`?error=${encodeURIComponent(error.message)}`));
   revalidatePath("/", "layout");
-  redirect(back(courseId, "?ok=1"));
+  redirect(back("?ok=1"));
 }
 
 function readOptions(formData: FormData) {
@@ -64,11 +55,11 @@ function readOptions(formData: FormData) {
 
 export async function addQuestion(formData: FormData) {
   const courseId = str(formData, "course_id");
-  const { supabase, examId } = await ownCourse(courseId);
-  if (!examId) redirect(back(courseId, `?error=${encodeURIComponent("Primero guarda la configuración del examen.")}`));
+  const { supabase, examId, back } = await ownCourse(courseId, formData);
+  if (!examId) redirect(back(`?error=${encodeURIComponent("Primero guarda la configuración del examen.")}`));
   const { options, correct } = readOptions(formData);
   if (options.length < 2 || correct < 0) {
-    redirect(back(courseId, `?error=${encodeURIComponent("Escribe al menos 2 opciones y marca la correcta.")}`));
+    redirect(back(`?error=${encodeURIComponent("Escribe al menos 2 opciones y marca la correcta.")}`));
   }
   const { count } = await supabase.from("exam_questions").select("id", { count: "exact", head: true }).eq("exam_id", examId);
   const { error } = await supabase.from("exam_questions").insert({
@@ -78,16 +69,16 @@ export async function addQuestion(formData: FormData) {
     options,
     correct_index: correct,
   });
-  if (error) redirect(back(courseId, `?error=${encodeURIComponent(error.message)}`));
-  revalidatePath(back(courseId));
+  if (error) redirect(back(`?error=${encodeURIComponent(error.message)}`));
+  revalidatePath(back());
 }
 
 export async function updateQuestion(formData: FormData) {
   const courseId = str(formData, "course_id");
-  const { supabase, examId } = await ownCourse(courseId);
+  const { supabase, examId, back } = await ownCourse(courseId, formData);
   const { options, correct } = readOptions(formData);
   if (!examId || options.length < 2 || correct < 0) {
-    redirect(back(courseId, `?error=${encodeURIComponent("Cada pregunta necesita al menos 2 opciones y una correcta.")}`));
+    redirect(back(`?error=${encodeURIComponent("Cada pregunta necesita al menos 2 opciones y una correcta.")}`));
   }
   const { error } = await supabase
     .from("exam_questions")
@@ -99,21 +90,21 @@ export async function updateQuestion(formData: FormData) {
     })
     .eq("id", str(formData, "id"))
     .eq("exam_id", examId);
-  if (error) redirect(back(courseId, `?error=${encodeURIComponent(error.message)}`));
-  revalidatePath(back(courseId));
+  if (error) redirect(back(`?error=${encodeURIComponent(error.message)}`));
+  revalidatePath(back());
 }
 
 export async function deleteQuestion(formData: FormData) {
   const courseId = str(formData, "course_id");
-  const { supabase, examId } = await ownCourse(courseId);
+  const { supabase, examId, back } = await ownCourse(courseId, formData);
   if (examId) await supabase.from("exam_questions").delete().eq("id", str(formData, "id")).eq("exam_id", examId);
-  revalidatePath(back(courseId));
+  revalidatePath(back());
 }
 
 /** Borra un intento para que el alumno pueda volver a rendir el examen. */
 export async function grantRetry(formData: FormData) {
   const courseId = str(formData, "course_id");
-  const { supabase, examId } = await ownCourse(courseId);
+  const { supabase, examId, back } = await ownCourse(courseId, formData);
   if (examId) await supabase.from("exam_attempts").delete().eq("id", str(formData, "attempt_id")).eq("exam_id", examId);
-  revalidatePath(back(courseId));
+  revalidatePath(back());
 }

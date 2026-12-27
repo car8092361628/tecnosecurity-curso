@@ -11,11 +11,21 @@ export default async function CoursePage({ params }: PageProps<"/cursos/[slug]">
 
   const { data: course } = await supabase
     .from("courses")
-    .select("id, title, summary, description, image_url")
+    .select("id, title, summary, description, image_url, instructor_id")
     .eq("tenant_id", tenant.id)
     .eq("slug", slug)
     .maybeSingle();
   if (!course) notFound();
+
+  const { data: instructor } = course.instructor_id
+    ? await supabase
+        .from("instructors")
+        .select("slug, display_name, headline, photo_url, status")
+        .eq("tenant_id", tenant.id)
+        .eq("user_id", course.instructor_id)
+        .eq("status", "approved")
+        .maybeSingle()
+    : { data: null };
 
   const { data: lessons } = await supabase
     .from("lessons")
@@ -67,7 +77,24 @@ export default async function CoursePage({ params }: PageProps<"/cursos/[slug]">
         </div>
       </section>
       <div className="mx-auto grid max-w-4xl gap-8 px-4 py-12 md:grid-cols-[2fr_1fr]">
-        <div className="whitespace-pre-line text-slate-700">{course.description}</div>
+        <div>
+          <div className="whitespace-pre-line text-slate-700">{course.description}</div>
+          {instructor && (
+            <Link href={`/instructores/${instructor.slug}`} className="card mt-8 flex items-center gap-4 hover:border-brand-400">
+              {instructor.photo_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={instructor.photo_url} alt="" className="h-14 w-14 rounded-full object-cover" />
+              ) : (
+                <span className="bg-brand-gradient flex h-14 w-14 items-center justify-center rounded-full text-xl font-bold text-white">{instructor.display_name.slice(0, 1).toUpperCase()}</span>
+              )}
+              <span>
+                <span className="block text-xs font-semibold uppercase tracking-wide text-brand-700">Instructor</span>
+                <span className="block font-bold">{instructor.display_name}</span>
+                {instructor.headline && <span className="block text-sm text-slate-500">{instructor.headline}</span>}
+              </span>
+            </Link>
+          )}
+        </div>
         <aside className="card h-fit">
           <h2 className="font-bold">Temario</h2>
           <ol className="mt-3 space-y-2 text-sm">
