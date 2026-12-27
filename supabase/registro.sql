@@ -14,7 +14,7 @@ create table if not exists public.applications (
     check (status in ('draft', 'submitted', 'in_review', 'approved', 'rejected', 'needs_changes', 'suspended')),
   -- Identificación única: país + tipo + número (el número se guarda sin puntos, guiones ni espacios).
   country text not null default 'BO' check (country ~ '^[A-Z]{2}$'),
-  id_type text not null default 'NIT' check (id_type in ('NIT', 'CI', 'RUC', 'RUT', 'CUIT', 'RFC', 'NIF', 'OTRO')),
+  id_type text not null default 'NIT' check (id_type in ('RNC', 'NIT', 'CI', 'RUC', 'RUT', 'CUIT', 'RFC', 'NIF', 'OTRO')),
   id_number text not null default '' check (id_number ~ '^[A-Z0-9]{0,20}$'),
   -- Datos de la empresa
   legal_name text not null default '' check (char_length(legal_name) <= 160),
@@ -86,12 +86,19 @@ returns text language sql immutable as $$
   select upper(regexp_replace(coalesce(p, ''), '[^A-Za-z0-9]', '', 'g'));
 $$;
 
+-- Tipos de identificación aceptados (se actualiza también en bases ya creadas).
+alter table public.applications drop constraint if exists applications_id_type_check;
+alter table public.applications add constraint applications_id_type_check
+  check (id_type in ('RNC', 'NIT', 'CI', 'RUC', 'RUT', 'CUIT', 'RFC', 'NIF', 'OTRO'));
+
 -- Formato del número según país y tipo. Lo que no se conoce se acepta con un formato general
 -- y lo confirma el administrador general con el documento.
 create or replace function public.valid_id_format(p_country text, p_type text, p_number text)
 returns boolean language sql immutable as $$
   select case
     when coalesce(p_number, '') !~ '^[A-Z0-9]{4,20}$' then false
+    when p_type = 'RNC' then p_country = 'DO' and p_number ~ '^[0-9]{9}$'
+    when p_country = 'DO' and p_type = 'CI' then p_number ~ '^[0-9]{11}$'
     when p_country = 'BO' and p_type = 'NIT' then p_number ~ '^[0-9]{7,12}$'
     when p_country = 'BO' and p_type = 'CI' then p_number ~ '^[0-9]{5,10}[A-Z0-9]{0,4}$'
     when p_type = 'RUC' and p_country = 'PE' then p_number ~ '^(10|15|17|20)[0-9]{9}$'

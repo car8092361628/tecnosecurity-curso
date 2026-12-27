@@ -147,19 +147,19 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label className="label" htmlFor="country">País</label>
-              <select className="input" id="country" name="country" defaultValue={v("country") || "BO"}>
+              <select className="input" id="country" name="country" defaultValue={v("country") || "DO"}>
                 {COUNTRIES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
               </select>
             </div>
             <div>
               <label className="label" htmlFor="id_type">Tipo de identificación</label>
-              <select className="input" id="id_type" name="id_type" defaultValue={v("id_type") || (kind === "company" ? "NIT" : "CI")}>
+              <select className="input" id="id_type" name="id_type" defaultValue={v("id_type") || (kind === "company" ? "RNC" : "CI")}>
                 {ID_TYPES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
               </select>
             </div>
             <div>
               <label className="label" htmlFor="id_number">Número</label>
-              <input className="input" id="id_number" name="id_number" maxLength={40} placeholder={kind === "company" ? "1234567019" : "1234567 LP"} defaultValue={v("id_number")} />
+              <input className="input" id="id_number" name="id_number" maxLength={40} placeholder={kind === "company" ? "101234567" : "00112345678"} defaultValue={v("id_number")} />
             </div>
           </div>
           <p className="-mt-2 text-xs text-slate-500">El número debe ser único en la plataforma. Lo comparamos con el documento que adjuntes.</p>
@@ -167,7 +167,7 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
           {kind === "company" && (
             <>
               <div className="grid gap-4 sm:grid-cols-2">
-                <div><label className="label" htmlFor="registration_number">Matrícula de comercio (opcional)</label><input className="input" id="registration_number" name="registration_number" maxLength={40} defaultValue={v("registration_number")} /></div>
+                <div><label className="label" htmlFor="registration_number">Registro mercantil o matrícula de comercio (opcional)</label><input className="input" id="registration_number" name="registration_number" maxLength={40} defaultValue={v("registration_number")} /></div>
                 <div><label className="label" htmlFor="billing_address">Dirección fiscal (facturación)</label><input className="input" id="billing_address" name="billing_address" maxLength={240} defaultValue={v("billing_address")} /></div>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
