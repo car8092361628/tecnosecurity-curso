@@ -8,16 +8,25 @@ export const metadata = { title: "Certificados" };
 type Completion = { user_id: string; first_name: string; last_name: string; course_id: string; course_title: string };
 
 export default async function AdminCertificates({ searchParams }: PageProps<"/admin/certificados">) {
-  const { supabase } = await requireAdmin();
+  const { supabase, tenant } = await requireAdmin();
   const sp = await searchParams;
 
-  const [{ data: courses }, { data: certificates }, { data: lessons }, { data: progress }, { data: profiles }] = await Promise.all([
-    supabase.from("courses").select("id, title").order("title"),
-    supabase.from("certificates").select("*").order("created_at", { ascending: false }).limit(200),
-    supabase.from("lessons").select("id, course_id"),
-    supabase.from("progress").select("user_id, lesson_id"),
-    supabase.from("profiles").select("id, first_name, last_name"),
+  const [{ data: courses }, { data: certificates }] = await Promise.all([
+    supabase.from("courses").select("id, title").eq("tenant_id", tenant.id).order("title"),
+    supabase.from("certificates").select("*").eq("tenant_id", tenant.id).order("created_at", { ascending: false }).limit(200),
   ]);
+  const courseIds = (courses ?? []).map((c) => c.id);
+  const { data: lessons } = courseIds.length
+    ? await supabase.from("lessons").select("id, course_id").in("course_id", courseIds)
+    : { data: [] as { id: string; course_id: string }[] };
+  const lessonIds = (lessons ?? []).map((l) => l.id);
+  const { data: progress } = lessonIds.length
+    ? await supabase.from("progress").select("user_id, lesson_id").in("lesson_id", lessonIds)
+    : { data: [] as { user_id: string; lesson_id: string }[] };
+  const userIds = [...new Set((progress ?? []).map((p) => p.user_id))];
+  const { data: profiles } = userIds.length
+    ? await supabase.from("profiles").select("id, first_name, last_name").in("id", userIds)
+    : { data: [] as { id: string; first_name: string; last_name: string }[] };
 
   // Alumnos que vieron todas las lecciones de un curso y aún no tienen certificado
   const lessonCourse = new Map((lessons ?? []).map((l) => [l.id, l.course_id]));

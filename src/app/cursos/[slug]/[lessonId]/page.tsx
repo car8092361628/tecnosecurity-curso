@@ -6,9 +6,9 @@ import { toggleComplete } from "./actions";
 
 export default async function LessonPage({ params }: PageProps<"/cursos/[slug]/[lessonId]">) {
   const { slug, lessonId } = await params;
-  const { supabase, user } = await requireUser(`/cursos/${slug}/${lessonId}`);
+  const { supabase, user, tenant } = await requireUser(`/cursos/${slug}/${lessonId}`);
 
-  const { data: course } = await supabase.from("courses").select("id, title").eq("slug", slug).maybeSingle();
+  const { data: course } = await supabase.from("courses").select("id, title").eq("tenant_id", tenant.id).eq("slug", slug).maybeSingle();
   if (!course) notFound();
   const { data: lessons } = await supabase
     .from("lessons")

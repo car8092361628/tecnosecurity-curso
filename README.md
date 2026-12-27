@@ -23,7 +23,7 @@ Plataforma propia para publicar cursos de tecnología y seguridad, con lecciones
 ## Cómo ponerla en marcha
 
 1. Crea un proyecto gratis en [supabase.com](https://supabase.com).
-2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo.
+2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`.
 3. Copia `.env.example` como `.env.local` y completa `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (en Supabase: **Project Settings → API**).
 4. Instala y arranca:
 
@@ -35,18 +35,39 @@ Plataforma propia para publicar cursos de tecnología y seguridad, con lecciones
 5. Abre http://localhost:3000, regístrate y conviértete en administrador ejecutando en el SQL Editor:
 
    ```sql
-   insert into public.profiles (id, is_admin)
-   select id, true from auth.users where lower(email) = 'TU-CORREO'
-   on conflict (id) do update set is_admin = true;
+   update public.profiles set is_admin = true, is_super_admin = true
+   where id = (select id from auth.users where lower(email) = 'TU-CORREO');
+   insert into public.memberships (user_id, tenant_id, role)
+   select u.id, t.id, 'admin' from auth.users u, public.tenants t
+   where lower(u.email) = 'TU-CORREO' and t.slug = 'tecnosecurity'
+   on conflict (user_id, tenant_id) do update set role = 'admin';
    ```
 
 6. Entra a **Administrar** para crear tu primer curso.
 
 > Si quieres que los alumnos entren sin confirmar su correo mientras pruebas, desactiva **Confirm email** en Supabase → Authentication → Providers → Email.
 
+## Varias empresas (multiempresa)
+
+La plataforma puede servir a varias empresas a la vez. Cada empresa tiene su propio sitio, nombre, logo, colores, cursos, alumnos y certificados, y nunca ve los datos de las demás (lo garantiza la seguridad por filas de Supabase).
+
+- **Cómo se reconoce la empresa:** por la dirección con la que se entra al sitio.
+  1. Un dominio registrado para la empresa (por ejemplo `cursos.acme.com` o `acme-cursos.vercel.app`).
+  2. Un subdominio de `ROOT_DOMAIN` (si defines `ROOT_DOMAIN=tudominio.com`, entonces `acme.tudominio.com` abre la empresa `acme`).
+  3. Cualquier otra dirección abre la empresa principal (`DEFAULT_TENANT_SLUG`, por defecto `tecnosecurity`).
+- **Roles:**
+  - *Superadministrador* (el dueño de la plataforma): en **Administrar → Todas las empresas** crea empresas, les asigna dominios y las suspende.
+  - *Administrador de empresa*: en **Administrar → Mi empresa** cambia nombre, logo, colores, textos de portada y prefijo de certificados, y nombra a otros administradores. También gestiona sus cursos y certificados.
+  - *Alumno*: se registra en el sitio de la empresa y queda inscrito en ella.
+- **Dar de alta una empresa:**
+  1. En **Todas las empresas**, crea la empresa con su dirección interna (por ejemplo `acme`) y su dominio.
+  2. En Vercel, agrega ese mismo dominio al proyecto (**Settings → Domains**). Sirve un dominio propio de la empresa o uno gratis tipo `acme-cursos.vercel.app`. Con `ROOT_DOMAIN` y un dominio comodín (`*.tudominio.com`) no hace falta agregar cada uno.
+  3. El administrador de la empresa se registra en su sitio y tú lo nombras administrador (o lo pones al crear la empresa si ya tiene cuenta).
+- Si los alumnos confirman su correo, agrega los dominios de las empresas en Supabase → Authentication → URL Configuration → **Redirect URLs** (por ejemplo `https://*.vercel.app/**`).
+
 ## Publicar en internet
 
-Lo más simple es [Vercel](https://vercel.com) (plan gratis): importa este repositorio, agrega las tres variables de `.env.example` (con `NEXT_PUBLIC_SITE_URL` igual a tu dominio, porque va dentro del QR) y despliega.
+Lo más simple es [Vercel](https://vercel.com) (plan gratis): importa este repositorio, agrega las variables de `.env.example` y despliega. El enlace del QR de cada certificado usa la dirección del sitio de la empresa que lo emitió.
 
 ## Próximas fases
 

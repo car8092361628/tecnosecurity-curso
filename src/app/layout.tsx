@@ -1,26 +1,35 @@
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import "./globals.css";
 import Link from "next/link";
 import { Header } from "@/components/header";
-import { siteUrl } from "@/lib/certificates";
+import { currentOrigin, getTenant } from "@/lib/tenant";
+import { isSupabaseConfigured } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl()),
-  title: { default: "TecnoSecurity | Cursos de tecnología y seguridad", template: "%s | TecnoSecurity" },
-  description:
-    "Cursos prácticos de tecnología y seguridad, con clases grabadas y en vivo y certificados verificables con código QR.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const name = isSupabaseConfigured() ? (await getTenant()).name : "TecnoSecurity";
+  return {
+    metadataBase: new URL(await currentOrigin()),
+    title: { default: `${name} | Cursos`, template: `%s | ${name}` },
+    description: `Cursos de ${name}, con clases grabadas y en vivo y certificados verificables con código QR.`,
+  };
+}
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const tenant = isSupabaseConfigured() ? await getTenant() : null;
+  const brand = {
+    "--brand-from": tenant?.color_from ?? "#0466b1",
+    "--brand-to": tenant?.color_to ?? "#019a40",
+  } as CSSProperties;
   return (
     <html lang="es" className="h-full antialiased">
-      <body className="flex min-h-full flex-col bg-slate-50 text-slate-900">
+      <body className="flex min-h-full flex-col bg-slate-50 text-slate-900" style={brand}>
         <Header />
         <main className="flex-1">{children}</main>
         <footer className="border-t border-slate-200 bg-white py-8 text-center text-sm text-slate-500">
-          © {new Date().getFullYear()} TecnoSecurity · <Link className="hover:underline" href="/verificar">Verificar un certificado</Link>
+          © {new Date().getFullYear()} {tenant?.name ?? "TecnoSecurity"} · <Link className="hover:underline" href="/verificar">Verificar un certificado</Link>
         </footer>
       </body>
     </html>

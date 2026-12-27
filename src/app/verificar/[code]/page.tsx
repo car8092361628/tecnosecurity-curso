@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/setup-notice";
+import { getTenant } from "@/lib/tenant";
 import { MODALITY_LABEL, certificateStatus, formatDate, normalizeCode } from "@/lib/certificates";
 
 export const metadata = { title: "Resultado de verificación", robots: { index: false } };
@@ -15,7 +16,8 @@ export default async function VerifyResult({ params }: PageProps<"/verificar/[co
   if (!isSupabaseConfigured()) return <SetupNotice />;
   const code = normalizeCode(decodeURIComponent((await params).code));
   const supabase = await createClient();
-  const { data } = await supabase.rpc("verify_certificate", { p_code: code });
+  const tenant = await getTenant();
+  const { data } = await supabase.rpc("verify_certificate", { p_code: code, p_tenant: tenant.id });
   const cert = Array.isArray(data) ? data[0] : null;
 
   if (!cert) {
@@ -46,7 +48,7 @@ export default async function VerifyResult({ params }: PageProps<"/verificar/[co
           {cert.hours ? <div><dt className="text-slate-500">Intensidad</dt><dd className="font-semibold">{cert.hours} horas</dd></div> : null}
         </dl>
       </div>
-      <p className="mt-4 text-center text-xs text-slate-500">Emitido por TecnoSecurity. Certificado de educación informal.</p>
+      <p className="mt-4 text-center text-xs text-slate-500">Emitido por {tenant.name}. Certificado de educación informal.</p>
     </div>
   );
 }
