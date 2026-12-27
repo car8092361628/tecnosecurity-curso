@@ -7,7 +7,12 @@ import {
   APPLICATION_FIELDS, COUNTRIES, EVENT_LABEL, FILES_BY_KIND, FILE_HINT, FILE_LABEL, ID_TYPES, STATUS_CLASS, STATUS_LABEL,
   isEditable, isFreeEmail, type Application, type ApplicationEvent, type ApplicationFile,
 } from "@/lib/registro";
-import { deleteDraft, removeApplicationFile, saveApplication, submitApplication } from "../actions";
+import { isEmailConfigured } from "@/lib/email";
+import { isAdminClientConfigured } from "@/lib/supabase/admin";
+import { daysUntil, getApplicationExtra, getSettingBool } from "@/lib/validaciones";
+import {
+  confirmRevalidation, deleteDraft, removeApplicationFile, saveApplication, sendContactCode, submitApplication, verifyContactCode,
+} from "../actions";
 
 export const metadata = { title: "Mi solicitud" };
 
@@ -51,6 +56,12 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
       ? supabase.from("academic_records").select("id", { count: "exact", head: true }).eq("user_id", user.id)
       : Promise.resolve({ count: null }),
   ]);
+  const [extra, emailRequired] = await Promise.all([
+    app ? getApplicationExtra(supabase, app.id) : Promise.resolve(null),
+    getSettingBool(supabase, "verify_contact_email"),
+  ]);
+  const canSendCodes = isEmailConfigured() && isAdminClientConfigured();
+  const revalidateIn = app?.status === "approved" ? daysUntil(extra?.revalidate_by ?? null) : null;
   const files = (filesData ?? []) as ApplicationFile[];
   const events = (eventsData ?? []) as ApplicationEvent[];
   const editable = !app || isEditable(app.status);
@@ -70,6 +81,22 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
           <p className="mt-1">{STATUS_TEXT[shown.status]}</p>
           {shown.decision_note && <p className="mt-2 whitespace-pre-line">Mensaje del administrador: {shown.decision_note}</p>}
           {lastRejected && <p className="mt-2">Puedes enviar una solicitud nueva con los datos corregidos.</p>}
+          {revalidateIn !== null && revalidateIn <= 30 && app && (
+            <div className="mt-3 rounded-lg bg-white/70 p-3">
+              <p className="font-semibold">
+                {revalidateIn >= 0 ? `Tu revalidación anual vence en ${revalidateIn} día(s).` : `Tu revalidación anual venció hace ${-revalidateIn} día(s).`}
+              </p>
+              <p className="mt-1">
+                Confirma que tus datos y documentos siguen vigentes. Si cambió algo, escríbenos antes de confirmar.
+                {revalidateIn < 0 && " Si pasan 30 días desde el vencimiento sin confirmar, la cuenta se suspende."}
+              </p>
+              <form action={confirmRevalidation} className="mt-2">
+                <input type="hidden" name="tipo" value={tipo} />
+                <input type="hidden" name="id" value={app.id} />
+                <button className="btn">Mis datos siguen vigentes</button>
+              </form>
+            </div>
+          )}
           {app?.status === "approved" && (
             <div className="mt-3 flex flex-wrap gap-2">
               {app.kind === "company" ? (
@@ -85,6 +112,9 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
         </div>
       )}
       {sp.ok === "guardado" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Datos guardados. Ahora adjunta tus documentos.</p>}
+      {sp.ok === "codigo" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Te enviamos un código. Revisa tu correo (y la carpeta de spam).</p>}
+      {sp.ok === "verificado" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">¡Correo verificado!</p>}
+      {sp.ok === "revalidado" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Gracias. Tus datos quedan vigentes por un año más.</p>}
       {sp.ok === "enviada" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">¡Solicitud enviada!</p>}
       {typeof sp.error === "string" && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{sp.error}</p>}
 
@@ -176,6 +206,43 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
         </fieldset>
         {editable && <button className="btn w-full">{app ? "Guardar cambios" : "Guardar y continuar"}</button>}
       </form>
+
+      {/* Verificación del correo de contacto */}
+      {app && editable && extra && (emailRequired || canSendCodes) && (
+        <section id="verificar" className="card mt-6 space-y-3">
+          <h2 className="text-xl font-bold">Verificar correo de contacto {extra.email_verified_at && <span className="text-brand-700">✓</span>}</h2>
+          {extra.email_verified_at ? (
+            <p className="text-sm text-slate-600">
+              Verificaste <strong>{app.contact_email}</strong>. Si cambias el correo tendrás que verificarlo otra vez.
+            </p>
+          ) : !canSendCodes ? (
+            <p className="text-sm text-amber-800">El envío de códigos aún no está disponible. Lo verificaremos al revisar tu solicitud.</p>
+          ) : (
+            <>
+              <p className="text-sm text-slate-600">
+                Te enviaremos un código de 6 dígitos a <strong>{app.contact_email || "tu correo de contacto"}</strong>.
+                {emailRequired ? " Es obligatorio para enviar la solicitud." : " Es opcional, pero agiliza la revisión."}
+              </p>
+              <div className="flex flex-wrap items-end gap-3">
+                <form action={sendContactCode}>
+                  <input type="hidden" name="tipo" value={tipo} />
+                  <input type="hidden" name="id" value={app.id} />
+                  <button className="btn-secondary">Enviarme un código</button>
+                </form>
+                <form action={verifyContactCode} className="flex items-end gap-2">
+                  <input type="hidden" name="tipo" value={tipo} />
+                  <input type="hidden" name="id" value={app.id} />
+                  <div>
+                    <label className="label" htmlFor="code">Código</label>
+                    <input className="input w-36 tracking-widest" id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} placeholder="123456" required />
+                  </div>
+                  <button className="btn">Verificar</button>
+                </form>
+              </div>
+            </>
+          )}
+        </section>
+      )}
 
       {/* 2. Documentos */}
       <section id="documentos" className="card mt-6 space-y-4">

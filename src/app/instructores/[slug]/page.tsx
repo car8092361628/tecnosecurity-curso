@@ -94,6 +94,9 @@ export default async function InstructorProfile({ params }: PageProps<"/instruct
         ))}
         {!courses?.length && <p className="text-slate-500">Pronto publicará su primer curso.</p>}
       </div>
+      <p className="mt-10 text-center text-xs text-slate-400">
+        ¿Algo anda mal con este instructor? <Link className="underline hover:text-slate-600" href={`/denunciar?tipo=instructor&id=${ins.user_id}`} rel="nofollow">Denunciar</Link>
+      </p>
     </div>
   );
 }

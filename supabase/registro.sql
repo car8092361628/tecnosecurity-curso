@@ -282,6 +282,11 @@ begin
     execute 'select public.application_problems_academic($1)' into v_files using a.id;
     v := v || coalesce(v_files, '{}');
   end if;
+  -- Validaciones extra (validaciones.sql). Si ese archivo aún no se ejecutó, esta revisión se omite.
+  if to_regprocedure('public.application_problems_extra(uuid)') is not null then
+    execute 'select public.application_problems_extra($1)' into v_files using a.id;
+    v := v || coalesce(v_files, '{}');
+  end if;
   return v;
 end;
 $$;

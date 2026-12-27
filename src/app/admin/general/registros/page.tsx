@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { LocalTime } from "@/components/local-time";
+import { isEmailConfigured } from "@/lib/email";
+import { getSettingBool } from "@/lib/validaciones";
+import { setPlatformSetting } from "../denuncias/actions";
 import { COUNTRIES, KIND_LABEL, STATUS_CLASS, STATUS_LABEL, countryName, type Application, type ApplicationStatus } from "@/lib/registro";
 
 export const metadata = { title: "Registros de empresas e instructores" };
@@ -17,6 +20,8 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
   const status = raw === "all" || raw === "pending" || (STATUSES as string[]).includes(raw) ? raw : "pending";
   const country = COUNTRIES.some(([c]) => c === pick("pais")) ? pick("pais") : "";
   const { supabase } = await requireSuperAdmin();
+  // Suspende a quien no revalidó sus datos 30 días después del vencimiento anual (si validaciones.sql ya se ejecutó).
+  const [{ data: suspendedNow }, requireEmail] = await Promise.all([supabase.rpc("enforce_revalidation"), getSettingBool(supabase, "verify_contact_email")]);
 
   let query = supabase
     .from("applications")
@@ -50,6 +55,19 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
       <p className="text-sm text-slate-600">
         Solicitudes de empresas que quieren su propio espacio y de instructores independientes. Revisa los documentos y decide.
       </p>
+      {typeof suspendedNow === "number" && suspendedNow > 0 && (
+        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Se suspendieron {suspendedNow} cuenta(s) que no revalidaron sus datos a tiempo.</p>
+      )}
+      {sp.ok === "ajuste" && <p className="rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Ajuste guardado.</p>}
+      <form action={setPlatformSetting} className="flex flex-wrap items-center gap-3 rounded-lg bg-white p-3 text-sm ring-1 ring-slate-200">
+        <input type="hidden" name="key" value="verify_contact_email" />
+        <input type="hidden" name="value" value={requireEmail ? "0" : "1"} />
+        <span>
+          Exigir verificar el correo de contacto con un código: <strong>{requireEmail ? "Sí" : "No"}</strong>
+          {!isEmailConfigured() && <span className="text-amber-700"> · Falta configurar el envío de correos (RESEND_API_KEY y EMAIL_FROM en Vercel).</span>}
+        </span>
+        <button className="btn-light" disabled={!requireEmail && !isEmailConfigured()}>{requireEmail ? "Desactivar" : "Activar"}</button>
+      </form>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-semibold">Estado:</span>
         <Link href={href({ estado: "pending" })} className={chip(status === "pending")}>Por revisar ({pending})</Link>
