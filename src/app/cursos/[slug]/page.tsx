@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
@@ -10,6 +11,40 @@ import { enroll, saveReview, deleteReview } from "./actions";
 import { tenantCourses } from "@/lib/tenant-courses";
 
 const LEVEL: Record<string, string> = { principiante: "Principiante", intermedio: "Intermedio", avanzado: "Avanzado", todos: "Todos los niveles" };
+export async function generateMetadata({ params }: PageProps<"/cursos/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  if (!isSupabaseConfigured()) return {};
+  const { supabase, tenant } = await getCurrentUser();
+  const { ids } = await tenantCourses(supabase, tenant.id);
+  const { data } = ids.length
+    ? await supabase.from("courses").select("title, summary, image_url").in("id", ids).eq("slug", slug).eq("published", true).maybeSingle()
+    : { data: null };
+  if (!data) return { title: "Curso no encontrado" };
+  const description = (data.summary || `Curso ${data.title} con certificado verificable.`).slice(0, 160);
+  return {
+    title: data.title,
+    description,
+    alternates: { canonical: `/cursos/${slug}` },
+    openGraph: { type: "website", title: data.title, description, images: data.image_url ? [data.image_url] : undefined },
+  };
+}
+
+/** Datos de curso para Google (schema.org/Course). */
+function courseJsonLd(course: { title: string; summary: string | null; image_url: string | null }, providerName: string, rating?: { avg: number | null; count: number }) {
+  const data: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "Course",
+    name: course.title,
+    description: course.summary || course.title,
+    provider: { "@type": "Organization", name: providerName },
+    inLanguage: "es",
+  };
+  if (course.image_url) data.image = course.image_url;
+  if (rating?.count && rating.avg) data.aggregateRating = { "@type": "AggregateRating", ratingValue: Number(rating.avg), ratingCount: rating.count };
+  // Escapa "<" para que el texto del curso no pueda cerrar la etiqueta script.
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
 const lines = (t: string | null) => (t ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 
 export default async function CoursePage({ params, searchParams }: PageProps<"/cursos/[slug]">) {
@@ -101,6 +136,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
 
   return (
     <div>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: courseJsonLd(course, tenant.name, stat ? { avg: stat.rating_avg, count: stat.rating_count } : undefined) }} />
       <section className="bg-brand-gradient py-14 text-white">
         <div className="mx-auto max-w-4xl px-4">
           <div className="flex flex-wrap gap-2 text-sm text-white/80">

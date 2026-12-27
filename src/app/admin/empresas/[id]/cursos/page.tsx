@@ -7,7 +7,7 @@ export const metadata = { title: "Cursos del catálogo por empresa" };
 
 type CourseRow = { id: string; title: string; slug: string; tenant_id: string; tenants: { name: string } | null };
 type LicenseRow = { course_id: string; seats: number | null };
-type EnrollmentRow = { course_id: string };
+type UsageRow = { course_id: string; used: number };
 
 export default async function TenantLicenses({ params, searchParams }: PageProps<"/admin/empresas/[id]/cursos">) {
   const { id } = await params;
@@ -19,12 +19,11 @@ export default async function TenantLicenses({ params, searchParams }: PageProps
   const [{ data: courseData }, { data: licenseData }, { data: enrollmentData }] = await Promise.all([
     supabase.from("courses").select("id, title, slug, tenant_id, tenants!courses_tenant_id_fkey(name)").eq("published", true).neq("tenant_id", id).order("title"),
     supabase.from("course_licenses").select("course_id, seats").eq("tenant_id", id),
-    supabase.from("enrollments").select("course_id").eq("tenant_id", id),
+    supabase.rpc("license_usage", { p_tenant: id }),
   ]);
   const courses = (courseData ?? []) as unknown as CourseRow[];
   const licenseOf = new Map(((licenseData ?? []) as LicenseRow[]).map((l) => [l.course_id, l]));
-  const used = new Map<string, number>();
-  for (const e of (enrollmentData ?? []) as EnrollmentRow[]) used.set(e.course_id, (used.get(e.course_id) ?? 0) + 1);
+  const used = new Map(((enrollmentData ?? []) as UsageRow[]).map((u) => [u.course_id, u.used]));
   const enabled = courses.filter((c) => licenseOf.has(c.id));
   const available = courses.filter((c) => !licenseOf.has(c.id));
 
