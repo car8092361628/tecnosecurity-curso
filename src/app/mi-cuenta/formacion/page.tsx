@@ -11,7 +11,7 @@ const ADD_LABEL: Record<AcademicKind, string> = { degree: "Agregar título", cer
 
 function CountrySelect() {
   return (
-    <select className="input" name="country" defaultValue="BO">
+    <select className="input" name="country" defaultValue="DO">
       <option value="">País</option>
       {COUNTRIES.filter(([c]) => c !== "ZZ").map(([c, n]) => <option key={c} value={c}>{n}</option>)}
     </select>

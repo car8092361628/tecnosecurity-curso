@@ -21,7 +21,7 @@ export async function saveApplication(formData: FormData) {
   const { supabase, user, tenant } = await requireUser(page(kind));
 
   const values = {
-    country: str(formData, "country", 2).toUpperCase() || "BO",
+    country: str(formData, "country", 2).toUpperCase() || "DO",
     id_type: str(formData, "id_type", 10) || "NIT",
     id_number: normalizeId(str(formData, "id_number", 40)),
     contact_email: str(formData, "contact_email", 160).toLowerCase(),

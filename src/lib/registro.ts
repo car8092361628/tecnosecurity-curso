@@ -73,24 +73,35 @@ export const STATUS_CLASS: Record<ApplicationStatus, string> = {
 export const EVENT_LABEL: Record<string, string> = { created: "Creada", revalidated: "Datos revalidados", ...STATUS_LABEL };
 
 export const COUNTRIES: [string, string][] = [
+  ["DO", "República Dominicana"],
   ["BO", "Bolivia"],
   ["AR", "Argentina"],
   ["CL", "Chile"],
   ["CO", "Colombia"],
+  ["CR", "Costa Rica"],
+  ["CU", "Cuba"],
   ["EC", "Ecuador"],
+  ["SV", "El Salvador"],
   ["ES", "España"],
+  ["GT", "Guatemala"],
+  ["HN", "Honduras"],
   ["MX", "México"],
+  ["NI", "Nicaragua"],
+  ["PA", "Panamá"],
   ["PY", "Paraguay"],
   ["PE", "Perú"],
+  ["PR", "Puerto Rico"],
   ["UY", "Uruguay"],
+  ["VE", "Venezuela"],
   ["US", "Estados Unidos"],
   ["ZZ", "Otro país"],
 ];
 export const countryName = (code: string) => COUNTRIES.find(([c]) => c === code)?.[1] ?? code;
 
 export const ID_TYPES: [string, string][] = [
+  ["RNC", "RNC (República Dominicana)"],
   ["NIT", "NIT (número de identificación tributaria)"],
-  ["CI", "Cédula de identidad"],
+  ["CI", "Cédula de identidad (o de identidad y electoral)"],
   ["RUC", "RUC"],
   ["RUT", "RUT"],
   ["CUIT", "CUIT / CUIL"],
@@ -100,8 +111,8 @@ export const ID_TYPES: [string, string][] = [
 ];
 
 export const FILE_LABEL: Record<FileKind, string> = {
-  id_document: "Documento de identificación (NIT o cédula)",
-  registration: "Matrícula de comercio o registro de la empresa",
+  id_document: "Documento de identificación (RNC, NIT o cédula)",
+  registration: "Registro mercantil o matrícula de comercio de la empresa",
   selfie: "Foto sosteniendo la cédula",
   authorization_letter: "Carta de autorización del representante legal",
   sample_lesson: "Lección de muestra (video de hasta 2 minutos)",
