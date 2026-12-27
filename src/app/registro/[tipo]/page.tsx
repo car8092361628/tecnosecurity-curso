@@ -66,6 +66,8 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
   const files = (filesData ?? []) as ApplicationFile[];
   const events = (eventsData ?? []) as ApplicationEvent[];
   const editable = !app || isEditable(app.status);
+  const underReview = app?.status === "submitted" || app?.status === "in_review";
+  const needsEmailCheck = Boolean(app && extra && !extra.email_verified_at && canSendCodes);
   // Antes de guardar la solicitud, usa el nombre de empresa que escribió al crear la cuenta.
   const signupCompany = typeof user.user_metadata?.company_name === "string" ? user.user_metadata.company_name : "";
   const v = (k: keyof Application) =>
@@ -73,6 +75,45 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
   const faltan = typeof sp.faltan === "string" ? sp.faltan.split("\n").filter(Boolean) : [];
   const needsLetter = kind === "company" && app && isFreeEmail(app.contact_email);
   const fileKinds = FILES_BY_KIND[kind].filter((k) => k !== "authorization_letter" || needsLetter || files.some((f) => f.kind === k));
+
+  // Verificación del correo de contacto: dentro del formulario mientras se edita, y visible tras enviar.
+  const verifyBlock = (
+    app && (editable || (underReview && !extra?.email_verified_at)) && extra && (emailRequired || canSendCodes) && (
+        <section id="verificar" className="card mt-6 space-y-3">
+          <h2 className="text-xl font-bold">Verificar correo de contacto {extra.email_verified_at && <span className="text-brand-700">✓</span>}</h2>
+          {extra.email_verified_at ? (
+            <p className="text-sm text-slate-600">
+              Verificaste <strong>{app.contact_email}</strong>. Si cambias el correo tendrás que verificarlo otra vez.
+            </p>
+          ) : !canSendCodes ? (
+            <p className="text-sm text-amber-800">El envío de códigos aún no está disponible. Lo verificaremos al revisar tu solicitud.</p>
+          ) : (
+            <>
+              <p className="text-sm text-slate-600">
+                Te enviaremos un código de 6 dígitos a <strong>{app.contact_email || "tu correo de contacto"}</strong>.
+                {emailRequired ? " Es obligatorio para enviar la solicitud." : " Es opcional, pero agiliza la revisión."}
+              </p>
+              <div className="flex flex-wrap items-end gap-3">
+                <form action={sendContactCode}>
+                  <input type="hidden" name="tipo" value={tipo} />
+                  <input type="hidden" name="id" value={app.id} />
+                  <button className="btn-secondary">Enviarme un código</button>
+                </form>
+                <form action={verifyContactCode} className="flex items-end gap-2">
+                  <input type="hidden" name="tipo" value={tipo} />
+                  <input type="hidden" name="id" value={app.id} />
+                  <div>
+                    <label className="label" htmlFor="code">Código</label>
+                    <input className="input w-36 tracking-widest" id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} placeholder="123456" required />
+                  </div>
+                  <button className="btn">Verificar</button>
+                </form>
+              </div>
+            </>
+          )}
+        </section>
+      )
+  );
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
@@ -122,9 +163,27 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
       {sp.ok === "codigo" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Te enviamos un código. Revisa tu correo (y la carpeta de spam).</p>}
       {sp.ok === "verificado" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">¡Correo verificado!</p>}
       {sp.ok === "revalidado" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Gracias. Tus datos quedan vigentes por un año más.</p>}
-      {sp.ok === "enviada" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">¡Solicitud enviada!</p>}
+      {underReview && app && (
+        <section className="card mt-6 border-brand-600/40">
+          <h2 className="text-xl font-bold">{sp.ok === "enviada" ? "¡Solicitud enviada! ✓" : "Tu solicitud está en revisión"}</h2>
+          {sp.codigo === "1" && (
+            <p className="mt-3 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">
+              Te enviamos un código a <strong>{app.contact_email}</strong>. Revisa tu correo (y la carpeta de spam) y escríbelo abajo. Vence en 15 minutos.
+            </p>
+          )}
+          <p className="mt-3 font-semibold">¿Qué sigue?</p>
+          <ol className="mt-2 list-inside list-decimal space-y-1 text-sm text-slate-700">
+            {needsEmailCheck && <li><a className="font-semibold text-brand-700 hover:underline" href="#verificar">Confirma tu correo</a> con el código que te enviamos (vence en 15 minutos).</li>}
+            <li>Revisamos tus datos y documentos, normalmente en 1 a 3 días hábiles.</li>
+            <li>Si falta algo te lo pediremos aquí; puede que te llamemos o escribamos por WhatsApp al {app.phone || "teléfono que indicaste"}.</li>
+            <li>Cuando aprobemos tu solicitud, en esta misma página verás cómo {kind === "company" ? "configurar tu sitio" : "crear tu primer curso"}.</li>
+          </ol>
+          <p className="mt-3 text-xs text-slate-500">Puedes cerrar esta página: tu solicitud quedó guardada. Abajo puedes ver los datos que enviaste.</p>
+        </section>
+      )}
       {typeof sp.error === "string" && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{sp.error}</p>}
 
+      <Collapsible collapsed={!editable}>
       {/* 1. Datos */}
       <form id="datos" action={saveApplication} className="card mt-6 space-y-4">
         <input type="hidden" name="tipo" value={tipo} />
@@ -214,42 +273,7 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
         {editable && <button className="btn w-full">{app ? "Guardar cambios" : "Guardar y continuar"}</button>}
       </form>
 
-      {/* Verificación del correo de contacto */}
-      {app && editable && extra && (emailRequired || canSendCodes) && (
-        <section id="verificar" className="card mt-6 space-y-3">
-          <h2 className="text-xl font-bold">Verificar correo de contacto {extra.email_verified_at && <span className="text-brand-700">✓</span>}</h2>
-          {extra.email_verified_at ? (
-            <p className="text-sm text-slate-600">
-              Verificaste <strong>{app.contact_email}</strong>. Si cambias el correo tendrás que verificarlo otra vez.
-            </p>
-          ) : !canSendCodes ? (
-            <p className="text-sm text-amber-800">El envío de códigos aún no está disponible. Lo verificaremos al revisar tu solicitud.</p>
-          ) : (
-            <>
-              <p className="text-sm text-slate-600">
-                Te enviaremos un código de 6 dígitos a <strong>{app.contact_email || "tu correo de contacto"}</strong>.
-                {emailRequired ? " Es obligatorio para enviar la solicitud." : " Es opcional, pero agiliza la revisión."}
-              </p>
-              <div className="flex flex-wrap items-end gap-3">
-                <form action={sendContactCode}>
-                  <input type="hidden" name="tipo" value={tipo} />
-                  <input type="hidden" name="id" value={app.id} />
-                  <button className="btn-secondary">Enviarme un código</button>
-                </form>
-                <form action={verifyContactCode} className="flex items-end gap-2">
-                  <input type="hidden" name="tipo" value={tipo} />
-                  <input type="hidden" name="id" value={app.id} />
-                  <div>
-                    <label className="label" htmlFor="code">Código</label>
-                    <input className="input w-36 tracking-widest" id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} placeholder="123456" required />
-                  </div>
-                  <button className="btn">Verificar</button>
-                </form>
-              </div>
-            </>
-          )}
-        </section>
-      )}
+      {editable && verifyBlock}
 
       {/* 2. Documentos */}
       <section id="documentos" className="card mt-6 space-y-4">
@@ -309,6 +333,10 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
         </section>
       )}
 
+      </Collapsible>
+
+      {!editable && verifyBlock}
+
       {/* 3. Enviar */}
       {app && editable && (
         <section id="enviar" className="card mt-6 space-y-3">
@@ -349,5 +377,16 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
         </section>
       )}
     </div>
+  );
+}
+
+/** Después de enviar, los datos quedan plegados para que la página muestre primero el estado. */
+function Collapsible({ collapsed, children }: { collapsed: boolean; children: React.ReactNode }) {
+  if (!collapsed) return <>{children}</>;
+  return (
+    <details className="mt-6 rounded-xl border border-slate-200 bg-white px-4 py-3">
+      <summary className="cursor-pointer font-semibold text-slate-700">Ver los datos y documentos que enviaste</summary>
+      <div className="pb-2">{children}</div>
+    </details>
   );
 }

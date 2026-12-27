@@ -90,7 +90,8 @@ declare
 begin
   select * into a from public.applications where id = p_application and user_id = p_user;
   if not found then return 'La solicitud no existe.'; end if;
-  if a.status not in ('draft', 'needs_changes') then return 'La solicitud ya fue enviada.'; end if;
+  -- También después de enviar, mientras se revisa: así puede verificar el correo al terminar.
+  if a.status not in ('draft', 'needs_changes', 'submitted', 'in_review') then return 'Esta solicitud ya no admite códigos.'; end if;
   if not public.valid_email(a.contact_email) then return 'Guarda primero un correo de contacto válido.'; end if;
   select * into c from public.contact_codes where application_id = p_application;
   if found and c.sent_at > now() - interval '1 minute' then return 'Espera un minuto antes de pedir otro código.'; end if;
