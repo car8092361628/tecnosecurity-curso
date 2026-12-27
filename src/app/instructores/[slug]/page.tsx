@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { KIND_TITLE, recordSummary, type AcademicKind, type AcademicRecord } from "@/lib/academico";
 
 export async function generateMetadata({ params }: PageProps<"/instructores/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -35,6 +36,9 @@ export default async function InstructorProfile({ params }: PageProps<"/instruct
     .eq("instructor_id", ins.user_id)
     .eq("published", true)
     .order("created_at", { ascending: false });
+  // Solo formación verificada y vigente, sin documentos (si academico.sql aún no se ejecutó, no se muestra nada).
+  const { data: academicData } = await supabase.rpc("public_academic_records", { p_user: ins.user_id });
+  const academic = (academicData ?? []) as Omit<AcademicRecord, "id" | "user_id" | "document_path" | "document_name" | "verified" | "created_at" | "description">[];
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
@@ -56,6 +60,30 @@ export default async function InstructorProfile({ params }: PageProps<"/instruct
         </div>
       </div>
       <p className="mt-8 whitespace-pre-line text-slate-700">{ins.bio}</p>
+      {academic.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-xl font-bold">Formación verificada</h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            {(["degree", "certification", "experience"] as AcademicKind[]).map((k) => {
+              const items = academic.filter((r) => r.kind === k);
+              if (items.length === 0) return null;
+              return (
+                <div key={k}>
+                  <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{KIND_TITLE[k]}</h3>
+                  <ul className="mt-2 space-y-2">
+                    {items.map((r, i) => (
+                      <li key={i} className="text-sm">
+                        <p className="font-semibold">{r.title} <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs text-brand-700" title="Documento revisado por la plataforma">✓ Verificado</span></p>
+                        <p className="text-slate-600">{recordSummary(r)}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <h2 className="mt-10 text-xl font-bold">Cursos de {ins.display_name}</h2>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {(courses ?? []).map((c) => (

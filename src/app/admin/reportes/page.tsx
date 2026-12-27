@@ -27,7 +27,10 @@ export default async function ReportPage({ searchParams }: PageProps<"/admin/rep
           <h1 className="text-2xl font-bold">Informe de avance</h1>
           <p className="mt-1 text-sm text-slate-600">Cómo va cada persona de {tenant.name} en cada curso.</p>
         </div>
-        <a href={`/admin/reportes/csv${query ? `?${query}` : ""}`} className="btn">Descargar CSV (Excel)</a>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/formacion" className="btn-secondary">Formación de las personas</Link>
+          <a href={`/admin/reportes/csv${query ? `?${query}` : ""}`} className="btn">Descargar CSV (Excel)</a>
+        </div>
       </div>
 
       <form className="card flex flex-wrap items-end gap-3" action="/admin/reportes">

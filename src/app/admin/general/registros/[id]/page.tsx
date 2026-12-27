@@ -6,7 +6,8 @@ import {
   APPLICATION_FIELDS, BUCKET, EVENT_LABEL, FILE_LABEL, KIND_LABEL, STATUS_CLASS, STATUS_LABEL, countryName, isFreeEmail,
   type Application, type ApplicationEvent, type ApplicationFile,
 } from "@/lib/registro";
-import { reviewApplication, saveChecks } from "../actions";
+import { ACADEMIC_BUCKET, ACADEMIC_FIELDS, KIND_TITLE, daysToExpire, recordSummary, type AcademicRecord } from "@/lib/academico";
+import { reviewApplication, saveChecks, setAcademicVerified } from "../actions";
 
 export const metadata = { title: "Revisar solicitud" };
 
@@ -62,6 +63,18 @@ export default async function ReviewApplicationPage({ params, searchParams }: Pa
   const missing = (problems ?? []) as string[];
   const { data: signed } = files.length ? await supabase.storage.from(BUCKET).createSignedUrls(files.map((f) => f.path), 60 * 30) : { data: [] };
   const urlFor = (path: string) => signed?.find((s) => s.path === path)?.signedUrl ?? null;
+
+  // Formación académica del solicitante (academico.sql). Si aún no existe la tabla, no se muestra.
+  const { data: academicData, error: academicError } = await supabase
+    .from("academic_records")
+    .select(ACADEMIC_FIELDS)
+    .eq("user_id", a.user_id)
+    .order("kind")
+    .order("created_at");
+  const academic = (academicData ?? []) as AcademicRecord[];
+  const docPaths = academic.map((r) => r.document_path).filter(Boolean) as string[];
+  const { data: academicSigned } = docPaths.length ? await supabase.storage.from(ACADEMIC_BUCKET).createSignedUrls(docPaths, 60 * 30) : { data: [] };
+  const academicUrl = (path: string | null) => (path ? academicSigned?.find((s) => s.path === path)?.signedUrl ?? null : null);
 
   const actorIds = [...new Set(events.map((e) => e.actor).filter(Boolean))] as string[];
   const { data: actors } = actorIds.length ? await supabase.from("profiles").select("id, first_name, last_name").in("id", actorIds) : { data: [] };
@@ -143,6 +156,43 @@ export default async function ReviewApplicationPage({ params, searchParams }: Pa
             <p className="mt-3 text-xs text-slate-500">Los enlaces vencen en 30 minutos. Para confirmar un NIT de Bolivia puedes usar el padrón del SIN, y para una empresa, Fundempresa.</p>
           </section>
 
+          {!academicError && (
+            <section id="formacion" className="card">
+              <h3 className="mb-3 font-bold">Formación académica ({academic.length})</h3>
+              {academic.length === 0 ? (
+                <p className="text-sm text-slate-500">No cargó formación académica{a.kind === "instructor" ? " (es obligatoria para instructores)" : ""}.</p>
+              ) : (
+                <ul className="space-y-2 text-sm">
+                  {academic.map((r) => {
+                    const url = academicUrl(r.document_path);
+                    const days = daysToExpire(r.expires_on);
+                    return (
+                      <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-slate-200 p-2">
+                        <div>
+                          <p><span className="text-xs uppercase text-slate-500">{KIND_TITLE[r.kind]}</span> · <strong>{r.title}</strong></p>
+                          <p className="text-slate-600">{recordSummary(r)}</p>
+                          {r.verify_url && <p className="text-slate-600">Verificación: {/^https?:\/\//.test(r.verify_url) ? <a className="text-brand-700 underline" href={r.verify_url} target="_blank" rel="noopener noreferrer nofollow">{r.verify_url}</a> : r.verify_url}</p>}
+                          {days !== null && days < 0 && <p className="font-semibold text-red-700">Vencida</p>}
+                          {url ? <a className="text-brand-700 underline" href={url} target="_blank" rel="noopener noreferrer">Ver documento</a> : <span className="text-amber-700">Sin documento</span>}
+                        </div>
+                        <form action={setAcademicVerified}>
+                          <input type="hidden" name="record_id" value={r.id} />
+                          <input type="hidden" name="back" value={`/admin/general/registros/${a.id}`} />
+                          <input type="hidden" name="verified" value={r.verified ? "0" : "1"} />
+                          {r.verified ? (
+                            <button className="rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100">✓ Verificado · quitar</button>
+                          ) : (
+                            <button className="btn-secondary py-1 text-xs">Marcar verificado</button>
+                          )}
+                        </form>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          )}
+
           {events.length > 0 && (
             <section className="card">
               <h3 className="mb-3 font-bold">Historial</h3>
@@ -169,7 +219,7 @@ export default async function ReviewApplicationPage({ params, searchParams }: Pa
               <input type="hidden" name="id" value={a.id} />
               <label className="flex items-start gap-2"><input type="checkbox" name="check_identity" defaultChecked={a.check_identity} className="mt-1" /><span>La identificación existe y coincide con el documento y la selfie</span></label>
               <label className="flex items-start gap-2"><input type="checkbox" name="check_documents" defaultChecked={a.check_documents} className="mt-1" /><span>Los documentos se leen bien y son válidos</span></label>
-              <label className="flex items-start gap-2"><input type="checkbox" name="check_academic" defaultChecked={a.check_academic} className="mt-1" /><span>{a.kind === "instructor" ? "La lección de muestra y la experiencia son adecuadas" : "Datos de facturación revisados"}</span></label>
+              <label className="flex items-start gap-2"><input type="checkbox" name="check_academic" defaultChecked={a.check_academic} className="mt-1" /><span>{a.kind === "instructor" ? "La formación y la lección de muestra son adecuadas" : "Datos de facturación revisados"}</span></label>
               <button className="btn-secondary w-full">Guardar lista</button>
             </form>
           </section>

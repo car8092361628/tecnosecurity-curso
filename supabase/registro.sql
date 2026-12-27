@@ -277,6 +277,11 @@ begin
     if not a.copyright_accepted then v := v || 'Acepta la declaración de derechos de autor.'::text; end if;
   end if;
   if not a.terms_accepted then v := v || 'Acepta los términos y condiciones.'::text; end if;
+  -- Formación académica (academico.sql). Si ese archivo aún no se ejecutó, esta revisión se omite.
+  if to_regprocedure('public.application_problems_academic(uuid)') is not null then
+    execute 'select public.application_problems_academic($1)' into v_files using a.id;
+    v := v || coalesce(v_files, '{}');
+  end if;
   return v;
 end;
 $$;
