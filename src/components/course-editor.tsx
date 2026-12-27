@@ -13,6 +13,21 @@ export type EditableCourse = {
   review_status: "draft" | "review" | "returned" | "approved";
   review_note: string;
   instructor_id: string | null;
+  category_id: string | null;
+  level: "todos" | "principiante" | "intermedio" | "avanzado";
+  language: string;
+  estimated_hours: number | null;
+  what_you_learn: string;
+  requirements: string;
+  promo_video_url: string | null;
+};
+export type Category = { id: string; name: string };
+
+export const LEVEL_LABEL: Record<EditableCourse["level"], string> = {
+  todos: "Todos los niveles",
+  principiante: "Principiante",
+  intermedio: "Intermedio",
+  avanzado: "Avanzado",
 };
 type Lesson = { id: string; position: number; title: string; video_url: string | null; content: string };
 
@@ -38,12 +53,14 @@ export function CourseEditor({
   area,
   sp,
   instructorName,
+  categories,
 }: {
   course: EditableCourse;
   lessons: Lesson[];
   area: EditorArea;
   sp: Record<string, string | string[] | undefined>;
   instructorName?: string | null;
+  categories: Category[];
 }) {
   const base = area === "admin" ? `/admin/cursos/${course.id}` : `/instructor/cursos/${course.id}`;
   const canSubmit = area === "instructor" && (course.review_status === "draft" || course.review_status === "returned");
@@ -91,6 +108,24 @@ export function CourseEditor({
         <div className="md:col-span-2"><label className="label">Resumen corto</label><input className="input" name="summary" defaultValue={course.summary} /></div>
         <div className="md:col-span-2"><label className="label">Descripción completa</label><textarea className="input" name="description" rows={6} defaultValue={course.description} /></div>
         <div className="md:col-span-2"><label className="label">Imagen (URL)</label><input className="input" name="image_url" defaultValue={course.image_url ?? ""} /></div>
+        <div>
+          <label className="label">Categoría</label>
+          <select className="input" name="category_id" defaultValue={course.category_id ?? ""}>
+            <option value="">Sin categoría</option>
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="label">Nivel</label>
+          <select className="input" name="level" defaultValue={course.level}>
+            {Object.entries(LEVEL_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </div>
+        <div><label className="label">Duración aproximada (horas)</label><input className="input" name="estimated_hours" type="number" min={1} max={1000} defaultValue={course.estimated_hours ?? ""} /></div>
+        <div><label className="label">Idioma</label><input className="input" name="language" defaultValue={course.language} /></div>
+        <div className="md:col-span-2"><label className="label">Video de presentación (YouTube o Vimeo)</label><input className="input" name="promo_video_url" defaultValue={course.promo_video_url ?? ""} placeholder="https://www.youtube.com/watch?v=..." /></div>
+        <div><label className="label">Qué aprenderás (una idea por línea)</label><textarea className="input" name="what_you_learn" rows={5} defaultValue={course.what_you_learn} placeholder={"Configurar un firewall\nDetectar intrusiones"} /></div>
+        <div><label className="label">Requisitos (uno por línea)</label><textarea className="input" name="requirements" rows={5} defaultValue={course.requirements} placeholder={"Computadora con internet\nConocimientos básicos de redes"} /></div>
         {area === "admin" ? (
           <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" name="published" defaultChecked={course.published} /> Publicado (visible para todos)</label>
         ) : (

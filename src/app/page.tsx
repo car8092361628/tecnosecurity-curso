@@ -2,8 +2,8 @@ import Link from "next/link";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/setup-notice";
 import { getTenant, type Tenant } from "@/lib/tenant";
-
-type CourseCard = { slug: string; title: string; summary: string; image_url: string | null };
+import { CourseCard, type CourseCardData } from "@/components/course-card";
+import { withCatalogData } from "@/lib/catalog";
 
 const FEATURES = [
   { title: "Clases grabadas y en vivo", text: "Aprende a tu ritmo con lecciones en video y únete a las sesiones en vivo cuando haya." },
@@ -13,18 +13,19 @@ const FEATURES = [
 ];
 
 export default async function Home() {
-  let courses: CourseCard[] = [];
+  let courses: CourseCardData[] = [];
   let tenant: Tenant | null = null;
   if (isSupabaseConfigured()) {
     const supabase = await createClient();
     tenant = await getTenant();
     const { data } = await supabase
       .from("courses")
-      .select("slug, title, summary, image_url")
+      .select("id, slug, title, summary, image_url, level, estimated_hours, instructor_id")
       .eq("tenant_id", tenant.id)
       .eq("published", true)
-      .order("created_at", { ascending: false });
-    courses = data ?? [];
+      .order("created_at", { ascending: false })
+      .limit(6);
+    courses = await withCatalogData(supabase, tenant.id, data ?? []);
   }
 
   return (
@@ -39,7 +40,7 @@ export default async function Home() {
             <p className="mt-5 max-w-2xl text-lg text-white/85">{tenant?.hero_subtitle}</p>
           )}
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="#cursos" className="btn-light">Ver cursos</Link>
+            <Link href="/cursos" className="btn-light">Ver catálogo</Link>
             <Link href="/verificar" className="rounded-lg border border-white/30 px-4 py-2 font-semibold hover:bg-white/10">
               Verificar un certificado
             </Link>
@@ -57,27 +58,17 @@ export default async function Home() {
       </section>
 
       <section id="cursos" className="mx-auto max-w-6xl px-4 py-16">
-        <h2 className="text-3xl font-bold">Cursos</h2>
+        <div className="flex items-end justify-between gap-4">
+          <h2 className="text-3xl font-bold">Cursos recientes</h2>
+          <Link href="/cursos" className="font-semibold text-brand-700 hover:underline">Ver todo el catálogo →</Link>
+        </div>
         {!isSupabaseConfigured() ? (
           <SetupNotice />
         ) : courses.length === 0 ? (
           <p className="mt-4 text-slate-600">Pronto publicaremos los primeros cursos.</p>
         ) : (
           <div className="mt-8 grid gap-6 md:grid-cols-3">
-            {courses.map((c) => (
-              <Link key={c.slug} href={`/cursos/${c.slug}`} className="card group overflow-hidden p-0 transition hover:shadow-md">
-                <div className="aspect-video bg-brand-gradient">
-                  {c.image_url && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.image_url} alt="" className="h-full w-full object-cover" />
-                  )}
-                </div>
-                <div className="p-5">
-                  <h3 className="text-lg font-bold group-hover:text-brand-700">{c.title}</h3>
-                  <p className="mt-2 text-sm text-slate-600">{c.summary}</p>
-                </div>
-              </Link>
-            ))}
+            {courses.map((c) => <CourseCard key={c.id} c={c} />)}
           </div>
         )}
       </section>

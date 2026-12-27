@@ -14,6 +14,9 @@ export async function toggleComplete(formData: FormData) {
     await supabase.from("progress").delete().eq("user_id", user.id).eq("lesson_id", lessonId);
   } else {
     await supabase.from("progress").upsert({ user_id: user.id, lesson_id: lessonId });
+    // Quien avanza en un curso queda inscrito (cuenta como alumno y puede dejar su reseña).
+    const courseId = String(formData.get("course_id") ?? "");
+    if (courseId) await supabase.from("enrollments").upsert({ user_id: user.id, course_id: courseId }, { ignoreDuplicates: true });
   }
   revalidatePath(`/cursos/${slug}`);
   if (formData.get("done") !== "1" && typeof nextId === "string" && nextId) {

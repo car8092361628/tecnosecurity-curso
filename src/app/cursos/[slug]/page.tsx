@@ -3,15 +3,22 @@ import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/setup-notice";
+import { Stars } from "@/components/stars";
+import { toEmbedUrl } from "@/lib/video";
+import { enroll, saveReview, deleteReview } from "./actions";
 
-export default async function CoursePage({ params }: PageProps<"/cursos/[slug]">) {
+const LEVEL: Record<string, string> = { principiante: "Principiante", intermedio: "Intermedio", avanzado: "Avanzado", todos: "Todos los niveles" };
+const lines = (t: string | null) => (t ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+
+export default async function CoursePage({ params, searchParams }: PageProps<"/cursos/[slug]">) {
   const { slug } = await params;
+  const { msg } = await searchParams;
   if (!isSupabaseConfigured()) return <SetupNotice />;
   const { supabase, user, tenant } = await getCurrentUser();
 
   const { data: course } = await supabase
     .from("courses")
-    .select("id, title, summary, description, image_url, instructor_id")
+    .select("id, title, summary, description, image_url, instructor_id, published, level, language, estimated_hours, what_you_learn, requirements, promo_video_url, categories(name, slug)")
     .eq("tenant_id", tenant.id)
     .eq("slug", slug)
     .maybeSingle();
@@ -59,26 +66,86 @@ export default async function CoursePage({ params }: PageProps<"/cursos/[slug]">
   }
   const examLocked = !!exam?.requires_lessons && done.size < total;
 
+  const [{ data: stats }, { data: reviews }, enrolledRes] = await Promise.all([
+    supabase.rpc("course_stats", { p_tenant: tenant.id }),
+    supabase.from("reviews").select("user_id, rating, comment, author_name, updated_at").eq("course_id", course.id).order("updated_at", { ascending: false }).limit(50),
+    user
+      ? supabase.from("enrollments").select("course_id").eq("course_id", course.id).eq("user_id", user.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  const stat = ((stats ?? []) as { course_id: string; rating_avg: number | null; rating_count: number; students: number }[]).find((x) => x.course_id === course.id);
+  const enrolled = !!enrolledRes.data || done.size > 0;
+  const myReview = user ? (reviews ?? []).find((r) => r.user_id === user.id) : undefined;
+  const otherReviews = (reviews ?? []).filter((r) => r.user_id !== user?.id && r.comment);
+  const learn = lines(course.what_you_learn);
+  const reqs = lines(course.requirements);
+  const promo = toEmbedUrl(course.promo_video_url);
+  const category = Array.isArray(course.categories) ? course.categories[0] : course.categories;
+  const facts = [
+    LEVEL[course.level] ?? null,
+    course.estimated_hours ? `${course.estimated_hours} horas` : null,
+    total ? `${total} lecciones` : null,
+    course.language,
+    stat?.students ? `${stat.students} ${stat.students === 1 ? "alumno" : "alumnos"}` : null,
+  ].filter(Boolean);
+  const startHref = first ? `/cursos/${slug}/${first.id}` : null;
+
   return (
     <div>
       <section className="bg-brand-gradient py-14 text-white">
         <div className="mx-auto max-w-4xl px-4">
-          <Link href="/#cursos" className="text-sm text-white/80 hover:underline">← Todos los cursos</Link>
+          <div className="flex flex-wrap gap-2 text-sm text-white/80">
+            <Link href="/cursos" className="hover:underline">← Catálogo</Link>
+            {category && <><span>/</span><Link href={`/cursos?categoria=${category.slug}`} className="hover:underline">{category.name}</Link></>}
+          </div>
           <h1 className="mt-3 text-4xl font-extrabold">{course.title}</h1>
           <p className="mt-4 text-lg text-white/85">{course.summary}</p>
-          {user && total > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/90">
+            {stat?.rating_count ? <span className="rounded bg-white/95 px-2 py-0.5"><Stars value={Number(stat.rating_avg)} count={stat.rating_count} /></span> : null}
+            {facts.length > 0 && <span>{facts.join(" · ")}</span>}
+          </div>
+          {!course.published && <p className="mt-4 inline-block rounded bg-amber-400 px-2 py-1 text-sm font-semibold text-amber-950">Vista previa: este curso aún no está publicado</p>}
+          {user && enrolled && total > 0 && (
             <p className="mt-4 text-sm text-white/90">Tu avance: {done.size} de {total} lecciones</p>
           )}
-          {first && (
-            <Link href={user ? `/cursos/${slug}/${first.id}` : `/login?next=/cursos/${slug}/${first.id}`} className="btn-light mt-6">
-              {user ? (done.size ? "Continuar" : "Empezar curso") : "Regístrate para empezar"}
-            </Link>
-          )}
+          <div className="mt-6">
+            {!user ? (
+              <Link href={`/login?next=/cursos/${slug}`} className="btn-light">Regístrate gratis para inscribirte</Link>
+            ) : enrolled || !course.published ? (
+              startHref && <Link href={startHref} className="btn-light">{done.size ? "Continuar" : "Empezar curso"}</Link>
+            ) : (
+              <form action={enroll}>
+                <input type="hidden" name="slug" value={slug} />
+                <button className="btn-light">Inscribirme gratis</button>
+              </form>
+            )}
+          </div>
+          {msg && <p className="mt-4 inline-block rounded bg-white/15 px-3 py-1 text-sm">{String(msg)}</p>}
         </div>
       </section>
       <div className="mx-auto grid max-w-4xl gap-8 px-4 py-12 md:grid-cols-[2fr_1fr]">
         <div>
-          <div className="whitespace-pre-line text-slate-700">{course.description}</div>
+          {promo && (
+            <div className="mb-8 aspect-video overflow-hidden rounded-xl bg-black">
+              <iframe src={promo} title="Video de presentación" className="h-full w-full" allow="accelerometer; encrypted-media; picture-in-picture" allowFullScreen />
+            </div>
+          )}
+          {learn.length > 0 && (
+            <div className="card mb-8">
+              <h2 className="text-xl font-bold">Qué aprenderás</h2>
+              <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                {learn.map((l, i) => <li key={i} className="flex gap-2"><span className="text-brand-600">✓</span>{l}</li>)}
+              </ul>
+            </div>
+          )}
+          <h2 className="text-xl font-bold">Descripción</h2>
+          <div className="mt-2 whitespace-pre-line text-slate-700">{course.description}</div>
+          {reqs.length > 0 && (
+            <>
+              <h2 className="mt-8 text-xl font-bold">Requisitos</h2>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-700">{reqs.map((r, i) => <li key={i}>{r}</li>)}</ul>
+            </>
+          )}
           {instructor && (
             <Link href={`/instructores/${instructor.slug}`} className="card mt-8 flex items-center gap-4 hover:border-brand-400">
               {instructor.photo_url ? (
@@ -94,6 +161,45 @@ export default async function CoursePage({ params }: PageProps<"/cursos/[slug]">
               </span>
             </Link>
           )}
+
+          <section id="resenas" className="mt-10">
+            <h2 className="text-xl font-bold">Reseñas de alumnos</h2>
+            {stat?.rating_count ? (
+              <p className="mt-1"><Stars value={Number(stat.rating_avg)} count={stat.rating_count} size="text-base" /></p>
+            ) : (
+              <p className="mt-1 text-sm text-slate-500">Todavía no hay reseñas.</p>
+            )}
+            {user && enrolled && course.published && (
+              <form action={saveReview} className="card mt-4 space-y-3">
+                <input type="hidden" name="slug" value={slug} />
+                <p className="font-semibold">{myReview ? "Tu reseña" : "¿Qué te pareció el curso?"}</p>
+                <div className="flex flex-row-reverse justify-end gap-1 text-2xl">
+                  {[5, 4, 3, 2, 1].map((n) => (
+                    <label key={n} className="cursor-pointer text-slate-300 has-checked:text-amber-500 [label:has(:checked)~&]:text-amber-500">
+                      <input type="radio" name="rating" value={n} defaultChecked={myReview?.rating === n} className="sr-only" required />
+                      <span aria-label={`${n} estrellas`}>★</span>
+                    </label>
+                  ))}
+                </div>
+                <textarea className="input" name="comment" rows={3} maxLength={2000} defaultValue={myReview?.comment ?? ""} placeholder="Cuenta qué aprendiste y a quién se lo recomendarías (opcional)" />
+                <div className="flex items-center gap-4">
+                  <button className="btn">{myReview ? "Actualizar reseña" : "Publicar reseña"}</button>
+                  {myReview && <button formAction={deleteReview} formNoValidate className="text-sm text-red-600 hover:underline">Borrar mi reseña</button>}
+                </div>
+              </form>
+            )}
+            <ul className="mt-4 space-y-4">
+              {otherReviews.map((r) => (
+                <li key={r.user_id} className="border-b border-slate-100 pb-4">
+                  <div className="flex items-center gap-3">
+                    <span className="font-semibold">{r.author_name || "Alumno"}</span>
+                    <Stars value={r.rating} />
+                  </div>
+                  <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{r.comment}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
         <aside className="card h-fit">
           <h2 className="font-bold">Temario</h2>
@@ -101,7 +207,7 @@ export default async function CoursePage({ params }: PageProps<"/cursos/[slug]">
             {(lessons ?? []).map((l, i) => (
               <li key={l.id} className="flex gap-2">
                 <span className={done.has(l.id) ? "text-brand-600" : "text-slate-400"}>{done.has(l.id) ? "✓" : `${i + 1}.`}</span>
-                {user ? <Link className="hover:underline" href={`/cursos/${slug}/${l.id}`}>{l.title}</Link> : <span>{l.title}</span>}
+                {user && (enrolled || !course.published) ? <Link className="hover:underline" href={`/cursos/${slug}/${l.id}`}>{l.title}</Link> : <span>{l.title}</span>}
               </li>
             ))}
             {total === 0 && <li className="text-slate-500">Lecciones próximamente.</li>}

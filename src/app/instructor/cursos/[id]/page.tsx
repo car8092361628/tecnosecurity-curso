@@ -16,10 +16,13 @@ export default async function InstructorCourse({ params, searchParams }: PagePro
     .eq("instructor_id", user.id)
     .maybeSingle<EditableCourse>();
   if (!course) notFound();
-  const { data: lessons } = await supabase.from("lessons").select("id, position, title, video_url, content").eq("course_id", id).order("position");
+  const [{ data: lessons }, { data: categories }] = await Promise.all([
+    supabase.from("lessons").select("id, position, title, video_url, content").eq("course_id", id).order("position"),
+    supabase.from("categories").select("id, name").eq("tenant_id", tenant.id).order("position").order("name"),
+  ]);
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
-      <CourseEditor course={course} lessons={lessons ?? []} area="instructor" sp={sp} />
+      <CourseEditor course={course} lessons={lessons ?? []} area="instructor" sp={sp} categories={categories ?? []} />
     </div>
   );
 }

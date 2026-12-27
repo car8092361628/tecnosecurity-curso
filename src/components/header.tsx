@@ -21,7 +21,7 @@ export async function Header() {
           <span className="text-brand-gradient text-xl font-extrabold">{name}</span>
         </Link>
         <nav className="flex items-center gap-4 text-sm">
-          <Link href="/#cursos" className="hover:text-brand-600">Cursos</Link>
+          <Link href="/cursos" className="hover:text-brand-600">Cursos</Link>
           <Link href="/verificar" className="hover:text-brand-600">Verificar</Link>
           {instructor?.status === "approved" ? (
             <Link href="/instructor" className="hover:text-brand-600">Instructor</Link>
