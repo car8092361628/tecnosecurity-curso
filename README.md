@@ -23,7 +23,7 @@ Plataforma propia para publicar cursos de tecnología y seguridad, con lecciones
 ## Cómo ponerla en marcha
 
 1. Crea un proyecto gratis en [supabase.com](https://supabase.com).
-2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) luego con [`supabase/instructores.sql`](supabase/instructores.sql) luego con [`supabase/catalogo.sql`](supabase/catalogo.sql) luego con [`supabase/creador.sql`](supabase/creador.sql) (este también crea el bucket privado `course-files` en Storage) luego con [`supabase/empresas.sql`](supabase/empresas.sql) luego con [`supabase/evaluacion.sql`](supabase/evaluacion.sql) (crea también el bucket privado `submissions` para las entregas) luego con [`supabase/panel.sql`](supabase/panel.sql) y por último con [`supabase/mejoras.sql`](supabase/mejoras.sql) (índices y ajustes de rendimiento; conviene volver a ejecutarlo después de cada SQL nuevo). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`. Opcional: [`supabase/curso-ejemplo.sql`](supabase/curso-ejemplo.sql) crea un curso gratis de muestra ("Ciberseguridad básica para el trabajo", 7 lecciones y examen) para probar todo el recorrido del alumno.
+2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) luego con [`supabase/instructores.sql`](supabase/instructores.sql) luego con [`supabase/catalogo.sql`](supabase/catalogo.sql) luego con [`supabase/creador.sql`](supabase/creador.sql) (este también crea el bucket privado `course-files` en Storage) luego con [`supabase/empresas.sql`](supabase/empresas.sql) luego con [`supabase/evaluacion.sql`](supabase/evaluacion.sql) (crea también el bucket privado `submissions` para las entregas) luego con [`supabase/panel.sql`](supabase/panel.sql) luego con [`supabase/contacto.sql`](supabase/contacto.sql) (solicitudes de la página para empresas) y por último con [`supabase/mejoras.sql`](supabase/mejoras.sql) (índices y ajustes de rendimiento; conviene volver a ejecutarlo después de cada SQL nuevo). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`. Opcional: [`supabase/curso-ejemplo.sql`](supabase/curso-ejemplo.sql) crea un curso gratis de muestra ("Ciberseguridad básica para el trabajo", 7 lecciones y examen) para probar todo el recorrido del alumno.
 3. Copia `.env.example` como `.env.local` y completa `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (en Supabase: **Project Settings → API**).
 4. Instala y arranca:
 
@@ -119,6 +119,10 @@ En **Admin → Panel general** (`/admin/general`), solo para el superadministrad
 - El instructor aprobado crea cursos en su panel (`/instructor`), con lecciones y examen final, y los **envía a revisión**. No puede publicarlos por su cuenta: la base de datos lo impide.
 - El administrador aprueba el curso (se publica) o lo devuelve con comentarios.
 - Cada instructor tiene un perfil público en `/instructores/<nombre>`, y su tarjeta aparece en la página de sus cursos.
+
+## Página para empresas
+
+`/empresas` presenta la plataforma a empresas (beneficios, cómo empezar, preguntas frecuentes) con un formulario de contacto. Las solicitudes se ven en **Admin → Panel general → Solicitudes**, donde se marcan como contactadas o cerradas y se agregan notas. Requiere [`supabase/contacto.sql`](supabase/contacto.sql). El formulario limita los envíos (3 por correo al día y 30 por hora) y tiene un campo trampa para robots.
 
 ## Revisión automática
 

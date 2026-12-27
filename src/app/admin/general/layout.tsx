@@ -9,6 +9,7 @@ const TABS = [
   ["/admin/general/errores", "Errores"],
   ["/admin/general/usuarios", "Usuarios"],
   ["/admin/general/cursos", "Cursos"],
+  ["/admin/general/solicitudes", "Solicitudes"],
   ["/admin/empresas", "Empresas"],
 ] as const;
 
