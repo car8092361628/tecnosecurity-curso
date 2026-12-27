@@ -23,7 +23,7 @@ Plataforma propia para publicar cursos de tecnología y seguridad, con lecciones
 ## Cómo ponerla en marcha
 
 1. Crea un proyecto gratis en [supabase.com](https://supabase.com).
-2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) luego con [`supabase/instructores.sql`](supabase/instructores.sql) luego con [`supabase/catalogo.sql`](supabase/catalogo.sql) y por último con [`supabase/creador.sql`](supabase/creador.sql) (este también crea el bucket privado `course-files` en Storage). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`.
+2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) luego con [`supabase/instructores.sql`](supabase/instructores.sql) luego con [`supabase/catalogo.sql`](supabase/catalogo.sql) luego con [`supabase/creador.sql`](supabase/creador.sql) (este también crea el bucket privado `course-files` en Storage) y por último con [`supabase/empresas.sql`](supabase/empresas.sql). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`.
 3. Copia `.env.example` como `.env.local` y completa `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (en Supabase: **Project Settings → API**).
 4. Instala y arranca:
 
@@ -80,6 +80,13 @@ La plataforma puede servir a varias empresas a la vez. Cada empresa tiene su pro
 - Los archivos se suben directo a Supabase Storage, al bucket privado `course-files` (máximo 50 MB por archivo, el límite del plan gratis). Los alumnos los ven con enlaces temporales de 1 hora.
 - "Vista previa gratis": la lección se puede ver con cuenta pero sin inscribirse. Las demás lecciones piden inscripción.
 - Cada lección tiene preguntas y respuestas para los inscritos; las respuestas de quien edita el curso llevan la etiqueta "Instructor" y puede borrar mensajes.
+
+## Empresas: cursos del catálogo, grupos e informes
+
+- **Cursos del catálogo para empresas**: el superadministrador entra a *Todas las empresas → N del catálogo* y habilita cursos publicados de otras empresas o instructores, con cupos o sin límite. Esos cursos aparecen en el sitio de la empresa junto a los suyos; sus alumnos ven las lecciones, rinden el examen y obtienen el certificado.
+- **Alumnos** (*Admin → Alumnos*): importar con un CSV (`correo, nombre, apellido, grupo`, coma o punto y coma). Quien ya tiene cuenta entra de inmediato; los demás quedan invitados y entran solos al registrarse con ese correo.
+- **Grupos**: al asignar un curso a un grupo, todos sus integrantes quedan inscritos, también los que entren después. Se respetan los cupos.
+- **Informes** (*Admin → Informes*): avance por persona y curso (lecciones, nota del examen, certificado), con filtros por curso, grupo y estado, y descarga en CSV para Excel.
 
 ## Catálogo y reseñas
 

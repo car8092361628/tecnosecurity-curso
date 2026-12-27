@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { toEmbedUrl } from "@/lib/video";
 import { KIND_ICON, KIND_LABEL, orderCurriculum, type LessonKind } from "@/lib/curriculum";
 import { LocalTime } from "@/components/local-time";
+import { tenantCourses } from "@/lib/tenant-courses";
 import { answerQuestion, askQuestion, deletePost, toggleComplete } from "./actions";
 
 type LessonFull = {
@@ -31,7 +32,8 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
   const { msg } = await searchParams;
   const { supabase, user, tenant } = await requireUser(`/cursos/${slug}/${lessonId}`);
 
-  const { data: course } = await supabase.from("courses").select("id, title, published").eq("tenant_id", tenant.id).eq("slug", slug).maybeSingle();
+  const { ids } = await tenantCourses(supabase, tenant.id);
+  const { data: course } = await supabase.from("courses").select("id, title, published").in("id", ids).eq("slug", slug).maybeSingle();
   if (!course) notFound();
   const [{ data: lessonRows }, { data: sections }, { data: enrollment }, { data: canEdit }] = await Promise.all([
     supabase

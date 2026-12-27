@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { addDomain, createTenant, removeDomain, setTenantActive } from "../empresa/actions";
 
@@ -12,6 +13,7 @@ type TenantRow = {
   tenant_domains: { domain: string }[];
   memberships: { count: number }[];
   courses: { count: number }[];
+  course_licenses: { count: number }[];
 };
 
 export default async function TenantsAdmin({ searchParams }: PageProps<"/admin/empresas">) {
@@ -19,7 +21,7 @@ export default async function TenantsAdmin({ searchParams }: PageProps<"/admin/e
   const sp = await searchParams;
   const { data } = await supabase
     .from("tenants")
-    .select("id, slug, name, active, created_at, tenant_domains(domain), memberships(count), courses(count)")
+    .select("id, slug, name, active, created_at, tenant_domains(domain), memberships(count), courses!courses_tenant_id_fkey(count), course_licenses(count)")
     .order("created_at");
   const tenants = (data ?? []) as unknown as TenantRow[];
   const root = process.env.ROOT_DOMAIN;
@@ -37,7 +39,11 @@ export default async function TenantsAdmin({ searchParams }: PageProps<"/admin/e
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-bold">{t.name} <span className="font-normal text-slate-500">({t.slug})</span></p>
-                  <p className="text-sm text-slate-500">{t.memberships[0]?.count ?? 0} miembros · {t.courses[0]?.count ?? 0} cursos</p>
+                  <p className="text-sm text-slate-500">{t.memberships[0]?.count ?? 0} miembros · {t.courses[0]?.count ?? 0} cursos propios ·{" "}
+                    <Link href={`/admin/empresas/${t.id}/cursos`} className="font-semibold text-brand-700 hover:underline">
+                      {t.course_licenses[0]?.count ?? 0} del catálogo
+                    </Link>
+                  </p>
                 </div>
                 <form action={setTenantActive}>
                   <input type="hidden" name="tenant_id" value={t.id} />
