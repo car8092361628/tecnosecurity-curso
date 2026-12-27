@@ -26,6 +26,7 @@ export async function saveExam(formData: FormData) {
     pass_score: int(formData, "pass_score", 70, 1, 100),
     time_limit_minutes: int(formData, "time_limit_minutes", 30, 1, 600),
     max_attempts: int(formData, "max_attempts", 2, 1, 20),
+    questions_per_attempt: str(formData, "questions_per_attempt") ? int(formData, "questions_per_attempt", 10, 1, 200) : null,
     requires_lessons: formData.get("requires_lessons") === "on",
     modality: str(formData, "modality") === "teorico-practico" ? "teorico-practico" : "teorico",
     hours: Number.parseInt(str(formData, "hours"), 10) > 0 ? Number.parseInt(str(formData, "hours"), 10) : null,

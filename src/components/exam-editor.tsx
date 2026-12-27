@@ -67,6 +67,7 @@ export async function ExamEditor({ courseId, area, sp }: { courseId: string; are
         <div><label className="label">Nota mínima para aprobar (%)</label><input className="input" name="pass_score" type="number" min={1} max={100} defaultValue={exam?.pass_score ?? 70} /></div>
         <div><label className="label">Tiempo por intento (minutos)</label><input className="input" name="time_limit_minutes" type="number" min={1} max={600} defaultValue={exam?.time_limit_minutes ?? 30} /></div>
         <div><label className="label">Intentos permitidos</label><input className="input" name="max_attempts" type="number" min={1} max={20} defaultValue={exam?.max_attempts ?? 2} /></div>
+        <div><label className="label">Preguntas por intento</label><input className="input" name="questions_per_attempt" type="number" min={1} max={200} defaultValue={exam?.questions_per_attempt ?? ""} placeholder="Todas" /><p className="mt-1 text-xs text-slate-500">Se sacan al azar del banco de preguntas, distintas en cada intento. Vacío: todas, en orden aleatorio.</p></div>
         <div><label className="label">Modalidad del certificado</label>
           <select className="input" name="modality" defaultValue={exam?.modality ?? "teorico"}>
             <option value="teorico">Teórico</option>

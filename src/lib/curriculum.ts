@@ -1,12 +1,13 @@
-export type LessonKind = "video" | "texto" | "archivo" | "en_vivo";
+export type LessonKind = "video" | "texto" | "archivo" | "en_vivo" | "tarea";
 
 export const KIND_LABEL: Record<LessonKind, string> = {
   video: "Video",
   texto: "Lectura",
   archivo: "Descargable",
   en_vivo: "Clase en vivo",
+  tarea: "Tarea",
 };
-export const KIND_ICON: Record<LessonKind, string> = { video: "▶", texto: "📄", archivo: "⬇", en_vivo: "●" };
+export const KIND_ICON: Record<LessonKind, string> = { video: "▶", texto: "📄", archivo: "⬇", en_vivo: "●", tarea: "✎" };
 
 export type SectionRow = { id: string; title: string; position: number };
 export type LessonRow = { id: string; position: number; section_id: string | null };
