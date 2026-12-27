@@ -11,6 +11,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const next = typeof sp.next === "string" ? sp.next : "/";
   const error = typeof sp.error === "string" ? sp.error : null;
   const info = typeof sp.info === "string" ? sp.info : null;
+  const fromNext = next.startsWith("/registro/instructor") ? "instructor" : next.startsWith("/registro/empresa") ? "empresa" : null;
+  const role = sp.role === "instructor" || sp.role === "empresa" ? sp.role : fromNext ?? "alumno";
+  const roles = [
+    { value: "alumno", title: "Alumno", text: "Quiero tomar cursos." },
+    { value: "instructor", title: "Instructor", text: "Quiero enseñar y vender mis cursos." },
+    { value: "empresa", title: "Empresa", text: "Quiero capacitar a mi equipo o mis clientes." },
+  ];
 
   if (!isSupabaseConfigured()) return <SetupNotice />;
 
@@ -22,6 +29,23 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         {info && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">{info}</p>}
         <form action={mode === "registro" ? signUp : signIn} className="mt-6 space-y-4">
           <input type="hidden" name="next" value={next} />
+          {mode === "registro" && (
+            <fieldset>
+              <legend className="label">¿Cómo quieres registrarte?</legend>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {roles.map((r) => (
+                  <label key={r.value} className="flex cursor-pointer flex-col rounded-lg border border-slate-200 p-3 text-sm has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+                    <span className="flex items-center gap-2 font-semibold">
+                      <input type="radio" name="role" value={r.value} defaultChecked={r.value === role} className="accent-brand-600" />
+                      {r.title}
+                    </span>
+                    <span className="mt-1 text-xs text-slate-600">{r.text}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-slate-500">Instructores y empresas llenan después una solicitud con sus documentos, y la aprobamos.</p>
+            </fieldset>
+          )}
           {mode === "registro" && (
             <div className="grid grid-cols-2 gap-3">
               <div><label className="label" htmlFor="first_name">Nombre</label><input className="input" id="first_name" name="first_name" required /></div>

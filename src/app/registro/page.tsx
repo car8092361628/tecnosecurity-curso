@@ -16,13 +16,13 @@ export default async function RegisterPage() {
       kind: "company" as const,
       title: "Registrar mi empresa",
       text: "Tu propio espacio con tu marca, tus cursos privados y tus personas. Ideal para capacitar a tu equipo o a tus clientes.",
-      needs: ["NIT o registro de la empresa", "Matrícula de comercio", "Cédula del representante legal"],
+      needs: ["RNC o registro de la empresa", "Registro mercantil (opcional)", "Cédula del representante legal"],
     },
     {
       kind: "instructor" as const,
       title: "Ser instructor independiente",
       text: `Vende tus cursos en el catálogo de ${tenant.name}. Te quedas con el 70% de cada venta y cobras por PayPal.`,
-      needs: ["Cédula o NIT", "Cuenta PayPal", "Una lección de muestra en video"],
+      needs: ["Cédula o RNC", "Cuenta PayPal", "Una lección de muestra en video"],
     },
   ];
 
