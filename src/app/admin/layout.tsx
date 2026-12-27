@@ -21,7 +21,12 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         <Link href="/admin/categorias" className="hover:text-brand-700">Categorías</Link>
         <Link href="/admin/certificados" className="hover:text-brand-700">Certificados</Link>
         <Link href="/admin/empresa" className="hover:text-brand-700">Mi empresa</Link>
-        {profile?.is_super_admin && <Link href="/admin/empresas" className="ml-auto hover:text-brand-700">Todas las empresas</Link>}
+        {profile?.is_super_admin && (
+          <>
+            <Link href="/admin/general" className="ml-auto hover:text-brand-700">Panel general</Link>
+            <Link href="/admin/empresas" className="hover:text-brand-700">Todas las empresas</Link>
+          </>
+        )}
       </nav>
       {children}
     </div>

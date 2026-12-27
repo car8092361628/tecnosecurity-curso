@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import "./globals.css";
 import Link from "next/link";
 import { Header } from "@/components/header";
+import { Tracker } from "@/components/tracker";
 import { currentOrigin, getTenant } from "@/lib/tenant";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 
@@ -26,6 +27,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es" className="h-full antialiased">
       <body className="flex min-h-full flex-col bg-slate-50 text-slate-900" style={brand}>
+        {tenant && <Tracker tenantId={tenant.id || null} />}
         <Header />
         <main className="flex-1">{children}</main>
         <footer className="border-t border-slate-200 bg-white py-8 text-center text-sm text-slate-500">

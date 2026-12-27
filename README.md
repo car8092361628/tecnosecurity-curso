@@ -23,7 +23,7 @@ Plataforma propia para publicar cursos de tecnología y seguridad, con lecciones
 ## Cómo ponerla en marcha
 
 1. Crea un proyecto gratis en [supabase.com](https://supabase.com).
-2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) luego con [`supabase/instructores.sql`](supabase/instructores.sql) luego con [`supabase/catalogo.sql`](supabase/catalogo.sql) luego con [`supabase/creador.sql`](supabase/creador.sql) (este también crea el bucket privado `course-files` en Storage) luego con [`supabase/empresas.sql`](supabase/empresas.sql) y por último con [`supabase/evaluacion.sql`](supabase/evaluacion.sql) (crea también el bucket privado `submissions` para las entregas). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`.
+2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) luego con [`supabase/instructores.sql`](supabase/instructores.sql) luego con [`supabase/catalogo.sql`](supabase/catalogo.sql) luego con [`supabase/creador.sql`](supabase/creador.sql) (este también crea el bucket privado `course-files` en Storage) luego con [`supabase/empresas.sql`](supabase/empresas.sql) luego con [`supabase/evaluacion.sql`](supabase/evaluacion.sql) (crea también el bucket privado `submissions` para las entregas) y por último con [`supabase/panel.sql`](supabase/panel.sql). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`.
 3. Copia `.env.example` como `.env.local` y completa `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (en Supabase: **Project Settings → API**).
 4. Instala y arranca:
 
@@ -95,6 +95,15 @@ La plataforma puede servir a varias empresas a la vez. Cada empresa tiene su pro
 - **Alumnos** (*Admin → Alumnos*): importar con un CSV (`correo, nombre, apellido, grupo`, coma o punto y coma). Quien ya tiene cuenta entra de inmediato; los demás quedan invitados y entran solos al registrarse con ese correo.
 - **Grupos**: al asignar un curso a un grupo, todos sus integrantes quedan inscritos, también los que entren después. Se respetan los cupos.
 - **Informes** (*Admin → Informes*): avance por persona y curso (lecciones, nota del examen, certificado), con filtros por curso, grupo y estado, y descarga en CSV para Excel.
+
+## Panel general (superadministrador)
+
+En **Admin → Panel general** (`/admin/general`), solo para el superadministrador, requiere [`supabase/panel.sql`](supabase/panel.sql):
+
+- **Resumen**: usuarios, alumnos activos, visitas, errores, empresas, cursos, instructores, inscripciones, certificados y exámenes; lo que está por atender (cursos en revisión, instructores por aprobar) y gráficos de los últimos 30 días.
+- **Tráfico**: visitas y visitantes por día, páginas más vistas, de dónde llegan, dispositivos y empresas, por 7, 30 o 90 días y por empresa. Se cuenta cada página abierta en el navegador con un identificador anónimo (sin correos ni datos personales); el panel de administración no cuenta.
+- **Errores**: los errores del navegador y del servidor (`src/instrumentation.ts`), con su detalle técnico; se marcan como resueltos o se quitan. "Limpiar datos antiguos" quita visitas de más de 180 días y errores resueltos de más de 30.
+- **Usuarios** y **Cursos** de todas las empresas, con búsqueda y filtros.
 
 ## Catálogo y reseñas
 
