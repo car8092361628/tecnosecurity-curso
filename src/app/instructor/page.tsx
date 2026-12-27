@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireInstructor } from "@/lib/auth";
+import { OnboardingBanner } from "@/components/onboarding-banner";
 import { REVIEW_LABEL, type EditableCourse } from "@/components/course-editor";
 import { createInstructorCourse } from "./actions";
 
@@ -17,6 +18,7 @@ export default async function InstructorHome({ searchParams }: PageProps<"/instr
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
+      <OnboardingBanner supabase={supabase} userId={user.id} kind="instructor" slug={tenant.slug} />
       <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
           <p className="text-sm text-slate-500">Panel del instructor</p>

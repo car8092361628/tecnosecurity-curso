@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,6 +18,9 @@ export type Tenant = {
 
 const TENANT_FIELDS =
   "id, slug, name, hero_title, hero_subtitle, logo_url, color_from, color_to, cert_prefix, active";
+
+/** Cookie con la empresa elegida en /e/[slug], para entrar a su sitio sin dominio propio. */
+export const SITE_COOKIE = "ts_sitio";
 
 // Empresa que se muestra cuando la dirección no corresponde a ninguna otra (localhost, vistas previas, etc.)
 export const DEFAULT_TENANT_SLUG = process.env.DEFAULT_TENANT_SLUG || "tecnosecurity";
@@ -57,7 +60,8 @@ async function currentHost() {
  * Empresa del sitio que se está visitando. Se busca así:
  * 1. Dominio registrado en tenant_domains (cursos.acme.com, acme-cursos.vercel.app…)
  * 2. Subdominio de ROOT_DOMAIN (acme.tudominio.com → empresa "acme")
- * 3. Si no coincide nada, la empresa principal (DEFAULT_TENANT_SLUG)
+ * 3. Empresa elegida con /e/[slug] (cookie), para empresas que aún no tienen dominio
+ * 4. Si no coincide nada, la empresa principal (DEFAULT_TENANT_SLUG)
  */
 export const getTenant = cache(async (): Promise<Tenant> => {
   const supabase = await createClient();
@@ -86,6 +90,12 @@ export const getTenant = cache(async (): Promise<Tenant> => {
     }
   }
 
+  const chosen = (await cookies()).get(SITE_COOKIE)?.value;
+  if (chosen && chosen !== DEFAULT_TENANT_SLUG && /^[a-z0-9-]+$/.test(chosen)) {
+    const { data } = await supabase.from("tenants").select(TENANT_FIELDS).eq("slug", chosen).maybeSingle<Tenant>();
+    if (data?.active) return data;
+  }
+
   const { data } = await supabase
     .from("tenants")
     .select(TENANT_FIELDS)
@@ -94,3 +104,8 @@ export const getTenant = cache(async (): Promise<Tenant> => {
   // Si aún no se ejecutó supabase/multiempresa.sql, el sitio sigue mostrándose con la marca por defecto.
   return data ?? FALLBACK;
 });
+
+/** Enlace que abre el sitio de una empresa (y, opcionalmente, una página dentro de él). */
+export function siteLink(slug: string, next = "/") {
+  return `/e/${slug}${next === "/" ? "" : `?next=${encodeURIComponent(next)}`}`;
+}

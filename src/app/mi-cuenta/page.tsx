@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { OnboardingBanner } from "@/components/onboarding-banner";
 import { MODALITY_LABEL, certificateStatus, formatDate, verifyUrl } from "@/lib/certificates";
 import { tenantCourses } from "@/lib/tenant-courses";
 import { currentOrigin } from "@/lib/tenant";
@@ -54,7 +55,10 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
       <h1 className="text-3xl font-bold">Hola, {profile?.first_name || user.email}</h1>
       {sp.ok === "contrasena" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Tu contraseña se cambió correctamente.</p>}
 
+      <div className="mt-6"><OnboardingBanner supabase={supabase} userId={user.id} /></div>
       <p className="mt-4 text-sm text-slate-600">
+        <Link className="font-semibold text-brand-700" href="/primeros-pasos">Primeros pasos</Link>
+        {" · "}
         ¿Quieres registrar tu empresa o vender tus cursos? <Link className="font-semibold text-brand-700" href="/registro">Ver mis solicitudes de registro</Link>
         {" · "}
         <Link className="font-semibold text-brand-700" href="/mi-cuenta/formacion">Mi formación académica</Link>
