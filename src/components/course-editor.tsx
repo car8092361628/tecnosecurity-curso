@@ -27,6 +27,7 @@ export type EditableCourse = {
   requirements: string;
   promo_video_url: string | null;
   price_cents: number;
+  sequential: boolean;
 };
 export type Category = { id: string; name: string };
 
@@ -49,8 +50,9 @@ export type EditorLesson = {
   duration_minutes: number | null;
   is_preview: boolean;
   live_at: string | null;
+  due_at: string | null;
 };
-export const LESSON_FIELDS = "id, position, title, video_url, content, section_id, kind, file_path, file_name, duration_minutes, is_preview, live_at";
+export const LESSON_FIELDS = "id, position, title, video_url, content, section_id, kind, file_path, file_name, duration_minutes, is_preview, live_at, due_at";
 export type EditorSection = { id: string; title: string; position: number };
 
 export const REVIEW_LABEL: Record<EditableCourse["review_status"], string> = {
@@ -101,6 +103,7 @@ export function CourseEditor({
         </div>
         <div className="flex gap-2">
           <Link className="btn" href={`${base}/examen`}>Examen final</Link>
+          <Link className="btn-secondary" href={`${base}/calificaciones`}>Calificaciones</Link>
           {course.published && <Link className="btn-secondary" href={`/cursos/${course.slug}`}>Ver en el sitio</Link>}
         </div>
       </div>
@@ -158,6 +161,10 @@ export function CourseEditor({
         <div className="md:col-span-2"><label className="label">Video de presentación (YouTube o Vimeo)</label><input className="input" name="promo_video_url" defaultValue={course.promo_video_url ?? ""} placeholder="https://www.youtube.com/watch?v=..." /></div>
         <div><label className="label">Qué aprenderás (una idea por línea)</label><textarea className="input" name="what_you_learn" rows={5} defaultValue={course.what_you_learn} placeholder={"Configurar un firewall\nDetectar intrusiones"} /></div>
         <div><label className="label">Requisitos (uno por línea)</label><textarea className="input" name="requirements" rows={5} defaultValue={course.requirements} placeholder={"Computadora con internet\nConocimientos básicos de redes"} /></div>
+        <label className="flex items-start gap-2 text-sm font-medium md:col-span-2">
+          <input type="checkbox" name="sequential" defaultChecked={course.sequential} className="mt-1" />
+          <span>Lecciones en orden: el alumno abre cada lección después de completar las anteriores</span>
+        </label>
         {area === "admin" ? (
           <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" name="published" defaultChecked={course.published} /> Publicado (visible para todos)</label>
         ) : (
@@ -169,7 +176,7 @@ export function CourseEditor({
       <section id="temario" className="space-y-4">
         <div>
           <h2 className="text-xl font-bold">Temario</h2>
-          <p className="text-sm text-slate-500">Agrupa las lecciones en secciones. Cada lección puede ser un video, una lectura, un archivo para descargar o una clase en vivo.</p>
+          <p className="text-sm text-slate-500">Agrupa las lecciones en secciones. Cada lección puede ser un video, una lectura, un archivo para descargar, una clase en vivo o una tarea con entrega.</p>
         </div>
 
         {groups.map((g) => (
@@ -278,8 +285,8 @@ function LessonFields({ course, sections, lesson }: { course: EditableCourse; se
       </div>
       <div className="md:col-span-2"><label className="label">Enlace de video o de la clase en vivo (YouTube, Vimeo, Zoom, Meet…)</label><input className="input" name="video_url" defaultValue={lesson?.video_url ?? ""} placeholder="https://www.youtube.com/watch?v=..." /></div>
       <div><label className="label">Duración (minutos)</label><input className="input" name="duration_minutes" type="number" min={1} max={1440} defaultValue={lesson?.duration_minutes ?? ""} /></div>
-      <div><label className="label">Fecha de la clase en vivo (opcional)</label><LocalDateTimeInput name="live_at" value={lesson?.live_at ?? null} /></div>
-      <div className="md:col-span-2"><label className="label">Contenido, lectura o notas</label><textarea className="input" name="content" rows={5} defaultValue={lesson?.content ?? ""} /></div>
+      <div><label className="label">Fecha de la clase en vivo o fecha límite de la tarea (opcional)</label><LocalDateTimeInput name="live_at" value={lesson?.live_at ?? lesson?.due_at ?? null} /></div>
+      <div className="md:col-span-2"><label className="label">Contenido, lectura, notas o enunciado de la tarea</label><textarea className="input" name="content" rows={5} defaultValue={lesson?.content ?? ""} /></div>
       <div className="md:col-span-2">
         <label className="label">Archivo (video corto, PDF, presentación…)</label>
         <FileUpload courseId={course.id} currentPath={lesson?.file_path ?? null} currentName={lesson?.file_name ?? null} />

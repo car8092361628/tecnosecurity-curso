@@ -27,6 +27,7 @@ export async function saveCourse(formData: FormData) {
     requirements: str(formData, "requirements").slice(0, 4000),
     promo_video_url: str(formData, "promo_video_url") || null,
     price_cents: Math.round(Math.min(10000, Math.max(0, Number.parseFloat(str(formData, "price").replace(",", ".")) || 0)) * 100),
+    sequential: formData.get("sequential") === "on",
   };
   if ((values.price_cents as number) > 0 && (values.price_cents as number) < 100) {
     redirect(`${base}?error=${encodeURIComponent("El precio mínimo de un curso pagado es 1 USD.")}`);
@@ -58,7 +59,7 @@ export async function deleteCourse(formData: FormData) {
   redirect(area === "admin" ? "/admin" : "/instructor");
 }
 
-const KINDS = ["video", "texto", "archivo", "en_vivo"] as const;
+const KINDS = ["video", "texto", "archivo", "en_vivo", "tarea"] as const;
 
 /** Lee y valida los campos de una lección. El archivo debe estar en la carpeta del curso. */
 function lessonValues(formData: FormData, courseId: string) {
@@ -76,7 +77,9 @@ function lessonValues(formData: FormData, courseId: string) {
     content: str(formData, "content").slice(0, 20000),
     duration_minutes: minutes >= 1 && minutes <= 1440 ? minutes : null,
     is_preview: formData.get("is_preview") === "on",
-    live_at: liveDate && !Number.isNaN(liveDate.getTime()) ? liveDate.toISOString() : null,
+    // Una sola fecha en el formulario: la de la clase en vivo, o la fecha límite si es una tarea.
+    live_at: kind !== "tarea" && liveDate && !Number.isNaN(liveDate.getTime()) ? liveDate.toISOString() : null,
+    due_at: kind === "tarea" && liveDate && !Number.isNaN(liveDate.getTime()) ? liveDate.toISOString() : null,
     file_path: validFile ? filePath : null,
     file_name: validFile ? str(formData, "file_name").slice(0, 200) || filePath.split("/").pop()! : null,
   };

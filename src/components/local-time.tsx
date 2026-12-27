@@ -28,11 +28,11 @@ export function LocalDateTimeInput({ name, value }: { name: string; value: strin
 }
 
 /** Muestra una fecha en la hora local de quien la ve. */
-export function LocalTime({ value }: { value: string }) {
+export function LocalTime({ value, short = false }: { value: string; short?: boolean }) {
   const [text, setText] = useState("");
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setText(new Date(value).toLocaleString("es", { dateStyle: "full", timeStyle: "short" }));
-  }, [value]);
+    setText(new Date(value).toLocaleString("es", { dateStyle: short ? "medium" : "full", timeStyle: "short" }));
+  }, [value, short]);
   return <time dateTime={value}>{text || new Date(value).toISOString().slice(0, 16).replace("T", " ") + " UTC"}</time>;
 }

@@ -62,3 +62,30 @@ export async function deletePost(formData: FormData) {
   revalidatePath(`/cursos/${slug}/${lessonId}`);
   back(slug, lessonId);
 }
+
+/** Entrega (o vuelve a entregar, si aún no tiene nota) una tarea. Cuenta como lección vista. */
+export async function submitAssignment(formData: FormData) {
+  const lessonId = String(formData.get("lesson_id") ?? "");
+  const courseId = String(formData.get("course_id") ?? "");
+  const slug = String(formData.get("slug") ?? "");
+  const { supabase, user } = await requireUser(`/cursos/${slug}/${lessonId}`);
+  const body = String(formData.get("body") ?? "").trim().slice(0, 20000);
+  const filePath = String(formData.get("file_path") ?? "");
+  const validFile = filePath.startsWith(`${courseId}/${user.id}/`) && !filePath.includes("..");
+  const done = (msg: string) => redirect(`/cursos/${slug}/${lessonId}?tarea=${encodeURIComponent(msg)}#tarea`);
+  if (!body && !validFile) done("Escribe tu respuesta o sube un archivo.");
+  const { error } = await supabase.from("assignment_submissions").upsert(
+    {
+      lesson_id: lessonId,
+      user_id: user.id,
+      body,
+      file_path: validFile ? filePath : null,
+      file_name: validFile ? String(formData.get("file_name") ?? "").slice(0, 200) || filePath.split("/").pop() : null,
+    },
+    { onConflict: "lesson_id,user_id" },
+  );
+  if (error) done(error.message.includes("calificada") ? "La tarea ya fue calificada y no se puede cambiar." : "No se pudo entregar. Revisa que estés inscrito en el curso.");
+  await supabase.from("progress").upsert({ user_id: user.id, lesson_id: lessonId });
+  revalidatePath(`/cursos/${slug}`);
+  done("¡Tarea entregada! Te avisaremos aquí cuando tenga nota.");
+}

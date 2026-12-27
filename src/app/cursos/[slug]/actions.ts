@@ -3,13 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { tenantCourses } from "@/lib/tenant-courses";
 
 async function publishedCourse(slug: string) {
   const ctx = await requireUser(`/cursos/${slug}`);
+  const { ids } = await tenantCourses(ctx.supabase, ctx.tenant.id);
   const { data: course } = await ctx.supabase
     .from("courses")
-    .select("id, price_cents")
-    .eq("tenant_id", ctx.tenant.id)
+    .select("id, tenant_id, price_cents")
+    .in("id", ids)
     .eq("slug", slug)
     .eq("published", true)
     .maybeSingle();
@@ -20,9 +22,12 @@ async function publishedCourse(slug: string) {
 /** Inscripción gratuita en un clic; lleva directo a la primera lección. */
 export async function enroll(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
-  const { supabase, user, course } = await publishedCourse(slug);
-  if (course.price_cents > 0) redirect(`/cursos/${slug}`);
-  const { error } = await supabase.from("enrollments").upsert({ user_id: user.id, course_id: course.id }, { ignoreDuplicates: true });
+  const { supabase, user, tenant, course } = await publishedCourse(slug);
+  // Los cursos pagados se compran con PayPal; los que la empresa tiene con licencia son gratis para sus miembros.
+  if (course.price_cents > 0 && course.tenant_id === tenant.id) redirect(`/cursos/${slug}`);
+  const { error } = await supabase
+    .from("enrollments")
+    .upsert({ user_id: user.id, course_id: course.id, tenant_id: tenant.id }, { ignoreDuplicates: true });
   if (error) redirect(`/cursos/${slug}?msg=${encodeURIComponent("No pudimos inscribirte. Intenta de nuevo.")}`);
   const { data: first } = await supabase.from("lessons").select("id").eq("course_id", course.id).order("position").limit(1).maybeSingle();
   revalidatePath(`/cursos/${slug}`);

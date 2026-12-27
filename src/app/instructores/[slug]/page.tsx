@@ -1,6 +1,22 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+
+export async function generateMetadata({ params }: PageProps<"/instructores/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const { supabase, tenant } = await getCurrentUser();
+  const { data } = await supabase
+    .from("instructors")
+    .select("display_name, headline, photo_url")
+    .eq("tenant_id", tenant.id)
+    .eq("slug", slug)
+    .eq("status", "approved")
+    .maybeSingle();
+  if (!data) return { title: "Instructor no encontrado" };
+  const description = (data.headline || `Cursos de ${data.display_name}`).slice(0, 160);
+  return { title: data.display_name, description, openGraph: { type: "profile", title: data.display_name, description, images: data.photo_url ? [data.photo_url] : undefined } };
+}
 
 export default async function InstructorProfile({ params }: PageProps<"/instructores/[slug]">) {
   const { slug } = await params;

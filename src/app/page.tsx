@@ -4,6 +4,7 @@ import { SetupNotice } from "@/components/setup-notice";
 import { getTenant, type Tenant } from "@/lib/tenant";
 import { CourseCard, type CourseCardData } from "@/components/course-card";
 import { withCatalogData } from "@/lib/catalog";
+import { tenantCourses, withLicensePrice } from "@/lib/tenant-courses";
 
 const FEATURES = [
   { title: "Clases grabadas y en vivo", text: "Aprende a tu ritmo con lecciones en video y únete a las sesiones en vivo cuando haya." },
@@ -18,14 +19,15 @@ export default async function Home() {
   if (isSupabaseConfigured()) {
     const supabase = await createClient();
     tenant = await getTenant();
+    const { ids } = await tenantCourses(supabase, tenant.id);
     const { data } = await supabase
       .from("courses")
-      .select("id, slug, title, summary, image_url, level, estimated_hours, instructor_id, price_cents")
-      .eq("tenant_id", tenant.id)
+      .select("id, tenant_id, slug, title, summary, image_url, level, estimated_hours, instructor_id, price_cents")
+      .in("id", ids)
       .eq("published", true)
       .order("created_at", { ascending: false })
       .limit(6);
-    courses = await withCatalogData(supabase, tenant.id, data ?? []);
+    courses = await withCatalogData(supabase, tenant.id, withLicensePrice(data ?? [], tenant.id));
   }
 
   return (
@@ -51,7 +53,7 @@ export default async function Home() {
       <section className="mx-auto -mt-10 grid max-w-6xl gap-4 px-4 md:grid-cols-4">
         {FEATURES.map((f) => (
           <div key={f.title} className="card">
-            <h3 className="font-bold">{f.title}</h3>
+            <h2 className="text-base font-bold">{f.title}</h2>
             <p className="mt-2 text-sm text-slate-600">{f.text}</p>
           </div>
         ))}

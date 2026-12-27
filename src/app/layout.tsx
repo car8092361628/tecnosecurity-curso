@@ -3,17 +3,23 @@ import type { CSSProperties } from "react";
 import "./globals.css";
 import Link from "next/link";
 import { Header } from "@/components/header";
+import { Tracker } from "@/components/tracker";
 import { currentOrigin, getTenant } from "@/lib/tenant";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const name = isSupabaseConfigured() ? (await getTenant()).name : "TecnoSecurity";
+  const tenant = isSupabaseConfigured() ? await getTenant() : null;
+  const name = tenant?.name ?? "TecnoSecurity";
+  const description = `Cursos de ${name}, con clases grabadas y en vivo y certificados verificables con código QR.`;
+  const logo = tenant ? tenant.logo_url : "/logo.png";
   return {
     metadataBase: new URL(await currentOrigin()),
     title: { default: `${name} | Cursos`, template: `%s | ${name}` },
-    description: `Cursos de ${name}, con clases grabadas y en vivo y certificados verificables con código QR.`,
+    description,
+    openGraph: { type: "website", siteName: name, locale: "es_ES", title: `${name} | Cursos`, description, images: logo ? [logo] : undefined },
+    twitter: { card: "summary" },
   };
 }
 
@@ -26,6 +32,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es" className="h-full antialiased">
       <body className="flex min-h-full flex-col bg-slate-50 text-slate-900" style={brand}>
+        {tenant && <Tracker tenantId={tenant.id || null} />}
         <Header />
         <main className="flex-1">{children}</main>
         <footer className="border-t border-slate-200 bg-white py-8 text-center text-sm text-slate-500">

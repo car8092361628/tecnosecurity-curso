@@ -4,7 +4,9 @@ import { requireUser } from "@/lib/auth";
 import { toEmbedUrl } from "@/lib/video";
 import { KIND_ICON, KIND_LABEL, orderCurriculum, type LessonKind, type SyllabusRow } from "@/lib/curriculum";
 import { LocalTime } from "@/components/local-time";
-import { answerQuestion, askQuestion, deletePost, toggleComplete } from "./actions";
+import { tenantCourses } from "@/lib/tenant-courses";
+import { FileUpload } from "@/components/file-upload";
+import { answerQuestion, askQuestion, deletePost, submitAssignment, toggleComplete } from "./actions";
 
 type LessonFull = {
   id: string;
@@ -19,7 +21,9 @@ type LessonFull = {
   duration_minutes: number | null;
   is_preview: boolean;
   live_at: string | null;
+  due_at: string | null;
 };
+type Submission = { body: string; file_path: string | null; file_name: string | null; submitted_at: string; grade: number | null; feedback: string; graded_at: string | null };
 type Question = { id: string; user_id: string; body: string; author_name: string; created_at: string };
 type Answer = { id: string; question_id: string; user_id: string; body: string; author_name: string; is_instructor: boolean; created_at: string };
 
@@ -28,10 +32,11 @@ const isAudioFile = (name: string | null) => !!name && /\.mp3$/i.test(name);
 
 export default async function LessonPage({ params, searchParams }: PageProps<"/cursos/[slug]/[lessonId]">) {
   const { slug, lessonId } = await params;
-  const { msg } = await searchParams;
+  const { msg, tarea } = await searchParams;
   const { supabase, user, tenant } = await requireUser(`/cursos/${slug}/${lessonId}`);
 
-  const { data: course } = await supabase.from("courses").select("id, title, published").eq("tenant_id", tenant.id).eq("slug", slug).maybeSingle();
+  const { ids } = await tenantCourses(supabase, tenant.id);
+  const { data: course } = await supabase.from("courses").select("id, title, published, sequential").in("id", ids).eq("slug", slug).maybeSingle();
   if (!course) notFound();
   const [{ data: syllabus }, { data: sections }, { data: enrollment }, { data: canEdit }, { data: lesson }] = await Promise.all([
     supabase.rpc("course_syllabus", { p_course: course.id }),
@@ -41,7 +46,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
     // El contenido solo llega si la base lo permite: inscrito, vista previa o quien edita el curso.
     supabase
       .from("lessons")
-      .select("id, title, position, section_id, video_url, content, kind, file_path, file_name, duration_minutes, is_preview, live_at")
+      .select("id, title, position, section_id, video_url, content, kind, file_path, file_name, duration_minutes, is_preview, live_at, due_at")
       .eq("course_id", course.id)
       .eq("id", lessonId)
       .maybeSingle<LessonFull>(),
@@ -52,22 +57,37 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
   const enrolled = !!enrollment;
   if (!lesson) redirect(`/cursos/${slug}?msg=${encodeURIComponent("Inscríbete en el curso para ver esta lección.")}`);
   const canSeeAll = enrolled || !!canEdit;
-  const prev = lessons.slice(0, index).reverse().find((l) => canSeeAll || l.is_preview);
+
+  const { data: progress } = await supabase.from("progress").select("lesson_id").eq("user_id", user.id).in("lesson_id", lessons.map((l) => l.id));
+  const done = new Set((progress ?? []).map((p) => p.lesson_id));
+  // Lecciones en orden: se abre hasta la primera que falta completar (quien edita el curso ve todo).
+  const firstPending = lessons.findIndex((l) => !done.has(l.id));
+  const unlocked = (i: number) => !course.sequential || !!canEdit || firstPending < 0 || i <= firstPending;
+  const canOpen = (i: number) => (canSeeAll || lessons[i].is_preview) && unlocked(i);
+  if (!unlocked(index)) {
+    redirect(`/cursos/${slug}/${lessons[firstPending].id}?tarea=${encodeURIComponent("Este curso va en orden: primero completa esta lección.")}`);
+  }
+  const prevIndex = lessons.slice(0, index).map((_, i) => i).reverse().find((i) => canOpen(i));
+  const prev = prevIndex === undefined ? undefined : lessons[prevIndex];
   const next = lessons.slice(index + 1).find((l) => canSeeAll || l.is_preview);
 
-  const [{ data: progress }, fileUrl, { data: questions }] = await Promise.all([
-    supabase.from("progress").select("lesson_id").eq("user_id", user.id).in("lesson_id", lessons.map((l) => l.id)),
+  const [fileUrl, { data: questions }, { data: submission }] = await Promise.all([
     lesson.file_path
       ? supabase.storage.from("course-files").createSignedUrl(lesson.file_path, 60 * 60).then((r) => r.data?.signedUrl ?? null)
       : Promise.resolve(null),
     canSeeAll
       ? supabase.from("lesson_questions").select("id, user_id, body, author_name, created_at").eq("lesson_id", lesson.id).order("created_at", { ascending: false }).limit(100).returns<Question[]>()
       : Promise.resolve({ data: [] as Question[] }),
+    lesson.kind === "tarea"
+      ? supabase.from("assignment_submissions").select("body, file_path, file_name, submitted_at, grade, feedback, graded_at").eq("lesson_id", lesson.id).eq("user_id", user.id).maybeSingle<Submission>()
+      : Promise.resolve({ data: null as Submission | null }),
   ]);
+  const submissionUrl = submission?.file_path
+    ? (await supabase.storage.from("submissions").createSignedUrl(submission.file_path, 60 * 60)).data?.signedUrl ?? null
+    : null;
   const { data: answers } = questions?.length
     ? await supabase.from("lesson_answers").select("id, question_id, user_id, body, author_name, is_instructor, created_at").in("question_id", questions.map((q) => q.id)).order("created_at").returns<Answer[]>()
     : { data: [] as Answer[] };
-  const done = new Set((progress ?? []).map((p) => p.lesson_id));
   const isDone = done.has(lesson.id);
   const embed = toEmbedUrl(lesson.video_url);
 
@@ -79,6 +99,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
           {KIND_LABEL[lesson.kind]}{lesson.duration_minutes ? ` · ${lesson.duration_minutes} min` : ""}{lesson.is_preview && !enrolled ? " · Vista previa gratis" : ""}
         </p>
         <h1 className="mt-1 text-2xl font-bold">{lesson.title}</h1>
+        {typeof tarea === "string" && lesson.kind !== "tarea" && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{tarea}</p>}
 
         {lesson.kind === "en_vivo" && (
           <div className="card mt-4 border-brand-600/30 bg-brand-50">
@@ -104,6 +125,53 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
             <span className="text-2xl" aria-hidden="true">⬇</span>
             <span><span className="block font-semibold">{lesson.file_name}</span><span className="text-sm text-slate-500">Descargar material</span></span>
           </a>
+        )}
+
+        {lesson.kind === "tarea" && (
+          <section id="tarea" className="card mt-6 space-y-4 border-brand-600/30">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold">✎ Tu entrega</h2>
+              {lesson.due_at && (
+                <p className={`text-sm ${new Date(lesson.due_at) < new Date() && !submission ? "font-semibold text-red-600" : "text-slate-600"}`}>
+                  Fecha límite: <LocalTime value={lesson.due_at} />
+                </p>
+              )}
+            </div>
+            {typeof tarea === "string" && <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">{tarea}</p>}
+            {canEdit && <p className="text-sm text-slate-600">Ves esta tarea como editor del curso. Las entregas y las notas están en <b>Calificaciones</b>, en el panel del curso.</p>}
+            {submission && (
+              <div className="rounded-xl bg-slate-50 p-4 text-sm">
+                <p className="text-slate-500">Entregada el {new Date(submission.submitted_at).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" })}</p>
+                {submission.body && <p className="mt-2 whitespace-pre-line text-slate-800">{submission.body}</p>}
+                {submissionUrl && <a className="mt-2 inline-block font-semibold text-brand-700 hover:underline" href={submissionUrl} target="_blank" rel="noreferrer">📎 {submission.file_name}</a>}
+                {submission.grade !== null ? (
+                  <div className="mt-3 rounded-lg border border-brand-600/30 bg-white p-3">
+                    <p className="font-bold">Nota: {submission.grade} / 100</p>
+                    {submission.feedback && <p className="mt-1 whitespace-pre-line text-slate-700">{submission.feedback}</p>}
+                  </div>
+                ) : (
+                  <p className="mt-3 text-slate-500">Pendiente de calificar. Puedes cambiar tu entrega hasta que tenga nota.</p>
+                )}
+              </div>
+            )}
+            {enrolled && submission?.grade == null && (
+              <form action={submitAssignment} className="space-y-3">
+                <input type="hidden" name="lesson_id" value={lesson.id} />
+                <input type="hidden" name="course_id" value={course.id} />
+                <input type="hidden" name="slug" value={slug} />
+                <textarea className="input" name="body" rows={5} maxLength={20000} defaultValue={submission?.body ?? ""} placeholder="Escribe tu respuesta (opcional si subes un archivo)" />
+                <FileUpload
+                  courseId={course.id}
+                  bucket="submissions"
+                  folder={`${course.id}/${user.id}`}
+                  currentPath={submission?.file_path ?? null}
+                  currentName={submission?.file_name ?? null}
+                  hint="PDF, imágenes, Office o ZIP. Máximo 50 MB."
+                />
+                <button className="btn">{submission ? "Actualizar entrega" : "Entregar tarea"}</button>
+              </form>
+            )}
+          </section>
         )}
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -212,7 +280,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
               <ol className="space-y-1">
                 {g.lessons.map((l) => {
                   const number = lessons.indexOf(l) + 1;
-                  const open = canSeeAll || l.is_preview;
+                  const open = canOpen(lessons.indexOf(l));
                   const label = (
                     <>
                       <span className={done.has(l.id) ? "text-brand-600" : "text-slate-400"}>{done.has(l.id) ? "✓" : `${number}.`}</span>

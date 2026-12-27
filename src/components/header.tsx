@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getCurrentUser, getMyInstructor } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { signOut } from "@/app/login/actions";
+import { MobileMenu } from "@/components/mobile-menu";
 
 export async function Header() {
   const ctx = isSupabaseConfigured() ? await getCurrentUser() : null;
@@ -9,6 +10,32 @@ export async function Header() {
   const tenant = ctx?.tenant;
   const name = tenant?.name ?? "TecnoSecurity";
   const logo = tenant ? tenant.logo_url : "/logo.png";
+
+  const links = (
+    <>
+      <Link href="/cursos" className="hover:text-brand-600">Cursos</Link>
+      <Link href="/verificar" className="hover:text-brand-600">Verificar</Link>
+      {instructor?.status === "approved" ? (
+        <Link href="/instructor" className="hover:text-brand-600">Instructor</Link>
+      ) : (
+        <Link href="/ensenar" className="hover:text-brand-600">Enseñar</Link>
+      )}
+      {ctx?.isTenantAdmin && <Link href="/admin" className="hover:text-brand-600">Administrar</Link>}
+      {ctx?.user ? (
+        <>
+          <Link href="/calendario" className="hover:text-brand-600">Calendario</Link>
+          <Link href="/mi-cuenta" className="hover:text-brand-600">Mi cuenta</Link>
+          <form action={signOut}>
+            <button className="rounded-lg border border-slate-300 px-3 py-1 hover:bg-slate-50">Salir</button>
+          </form>
+        </>
+      ) : (
+        <Link href="/login" className="btn py-1">
+          Entrar
+        </Link>
+      )}
+    </>
+  );
 
   return (
     <header className="border-b border-slate-200 bg-white text-slate-800">
@@ -20,28 +47,8 @@ export async function Header() {
           )}
           <span className="text-brand-gradient text-xl font-extrabold">{name}</span>
         </Link>
-        <nav className="flex items-center gap-4 text-sm">
-          <Link href="/cursos" className="hover:text-brand-600">Cursos</Link>
-          <Link href="/verificar" className="hover:text-brand-600">Verificar</Link>
-          {instructor?.status === "approved" ? (
-            <Link href="/instructor" className="hover:text-brand-600">Instructor</Link>
-          ) : (
-            <Link href="/ensenar" className="hover:text-brand-600">Enseñar</Link>
-          )}
-          {ctx?.isTenantAdmin && <Link href="/admin" className="hover:text-brand-600">Administrar</Link>}
-          {ctx?.user ? (
-            <>
-              <Link href="/mi-cuenta" className="hover:text-brand-600">Mi cuenta</Link>
-              <form action={signOut}>
-                <button className="rounded-lg border border-slate-300 px-3 py-1 hover:bg-slate-50">Salir</button>
-              </form>
-            </>
-          ) : (
-            <Link href="/login" className="btn py-1">
-              Entrar
-            </Link>
-          )}
-        </nav>
+        <nav className="hidden items-center gap-4 text-sm md:flex">{links}</nav>
+        <MobileMenu>{links}</MobileMenu>
       </div>
     </header>
   );

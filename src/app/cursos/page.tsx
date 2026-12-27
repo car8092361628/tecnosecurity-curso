@@ -4,6 +4,7 @@ import { SetupNotice } from "@/components/setup-notice";
 import { CourseCard } from "@/components/course-card";
 import { getTenant } from "@/lib/tenant";
 import { withCatalogData } from "@/lib/catalog";
+import { tenantCourses, withLicensePrice } from "@/lib/tenant-courses";
 
 export const metadata = { title: "Catálogo de cursos" };
 
@@ -46,11 +47,12 @@ export default async function CatalogPage({ searchParams }: PageProps<"/cursos">
   const tenant = await getTenant();
   const { data: categories } = await supabase.from("categories").select("id, slug, name").eq("tenant_id", tenant.id).order("position").order("name");
   const category = (categories ?? []).find((c) => c.slug === cat);
+  const { ids } = await tenantCourses(supabase, tenant.id);
 
   let query = supabase
     .from("courses")
-    .select("id, slug, title, summary, image_url, level, estimated_hours, instructor_id, created_at, price_cents")
-    .eq("tenant_id", tenant.id)
+    .select("id, tenant_id, slug, title, summary, image_url, level, estimated_hours, instructor_id, created_at, price_cents")
+    .in("id", ids)
     .eq("published", true);
   if (q) {
     // Quita los caracteres que usa la sintaxis de filtros de PostgREST.
@@ -66,7 +68,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/cursos">
   if (duration === "largo") query = query.gt("estimated_hours", 20);
   const { data } = await query.order("created_at", { ascending: false }).limit(200);
 
-  const courses = await withCatalogData(supabase, tenant.id, data ?? []);
+  const courses = await withCatalogData(supabase, tenant.id, withLicensePrice(data ?? [], tenant.id));
   if (sort === "populares") courses.sort((a, b) => b.students - a.students);
   if (sort === "valorados") courses.sort((a, b) => (Number(b.rating_avg) || 0) - (Number(a.rating_avg) || 0) || b.rating_count - a.rating_count);
 

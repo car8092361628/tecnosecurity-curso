@@ -103,17 +103,16 @@ language sql stable security definer set search_path = public as $$
     and (public.course_published(p_course) or public.can_edit_course(p_course));
 $$;
 
--- Inscribirse por cuenta propia solo en cursos gratis; los pagados los inscribe el servidor tras el pago.
+-- Inscribirse por cuenta propia: gratis si el curso no tiene precio o si la empresa del alumno lo tiene con
+-- licencia (la empresa ya pagó). Los cursos pagados de la empresa dueña los inscribe el servidor tras el pago.
+-- Conserva la condición de empresas.sql: hay que ser miembro de la empresa de la inscripción.
 drop policy if exists "inscribirse" on public.enrollments;
 create policy "inscribirse" on public.enrollments
   for insert with check (
-    user_id = auth.uid()
+    user_id = (select auth.uid())
     and public.course_published(course_id)
-    and public.course_price(course_id) = 0
-    and exists (
-      select 1 from public.memberships m
-      where m.user_id = auth.uid() and m.tenant_id = public.course_tenant(course_id)
-    )
+    and exists (select 1 from public.memberships m where m.user_id = (select auth.uid()) and m.tenant_id = enrollments.tenant_id)
+    and (public.course_price(course_id) = 0 or enrollments.tenant_id is distinct from public.course_tenant(course_id))
   );
 
 -- 4. Seguridad por filas de pagos y liquidaciones -----------------------------------------------------

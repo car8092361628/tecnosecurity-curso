@@ -130,7 +130,9 @@ export async function fulfillPayment(admin: SupabaseClient, payment: PaymentRow,
     .neq("status", "completed");
   if (error) return { ok: false as const, reason: "db" };
   if (payment.user_id && payment.course_id) {
-    await admin.from("enrollments").upsert({ user_id: payment.user_id, course_id: payment.course_id }, { ignoreDuplicates: true });
+    await admin
+      .from("enrollments")
+      .upsert({ user_id: payment.user_id, course_id: payment.course_id, tenant_id: payment.tenant_id }, { ignoreDuplicates: true });
   }
   return { ok: true as const };
 }

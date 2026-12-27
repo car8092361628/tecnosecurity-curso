@@ -56,7 +56,8 @@ export async function setMemberRole(formData: FormData) {
 
 export async function removeMember(formData: FormData) {
   const { supabase, tenant } = await requireAdmin();
-  await supabase.from("memberships").delete().eq("tenant_id", tenant.id).eq("user_id", str(formData, "user_id"));
+  const { error } = await supabase.from("memberships").delete().eq("tenant_id", tenant.id).eq("user_id", str(formData, "user_id"));
+  if (error) back("/admin/empresa", { error: error.message });
   revalidatePath("/admin/empresa");
 }
 
