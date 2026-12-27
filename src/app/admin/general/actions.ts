@@ -42,3 +42,27 @@ export async function purgeOld(formData: FormData) {
   const msg = error ? `error=${encodeURIComponent(error.message)}` : `ok=${encodeURIComponent(`Se quitaron ${r.views ?? 0} visitas antiguas y ${r.errors ?? 0} errores resueltos antiguos.`)}`;
   redirect(`${back(formData)}?${msg}`);
 }
+
+const LEAD_STATUS = new Set(["nuevo", "contactado", "cerrado"]);
+
+export async function updateLead(formData: FormData) {
+  const { supabase } = await requireSuperAdmin();
+  const id = Number(formData.get("id"));
+  const status = String(formData.get("status") ?? "");
+  if (!Number.isInteger(id) || !LEAD_STATUS.has(status)) return;
+  await supabase
+    .from("sales_leads")
+    .update({ status, notes: String(formData.get("notes") ?? "").trim().slice(0, 2000) })
+    .eq("id", id);
+  revalidatePath("/admin/general", "layout");
+  redirect(back(formData));
+}
+
+export async function deleteLead(formData: FormData) {
+  const { supabase } = await requireSuperAdmin();
+  const id = Number(formData.get("id"));
+  if (!Number.isInteger(id)) return;
+  await supabase.from("sales_leads").delete().eq("id", id);
+  revalidatePath("/admin/general", "layout");
+  redirect(back(formData));
+}
