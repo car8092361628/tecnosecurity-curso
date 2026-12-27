@@ -9,7 +9,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   const sp = await searchParams;
   const { data: courses } = await supabase
     .from("courses")
-    .select("id, title, slug, published, lessons(count)")
+    .select("id, title, slug, published, review_status, lessons(count)")
     .eq("tenant_id", tenant.id)
     .order("created_at", { ascending: false });
 
@@ -26,7 +26,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                 <p className="text-sm text-slate-500">/{c.slug} · {(c.lessons as unknown as { count: number }[])[0]?.count ?? 0} lecciones</p>
               </div>
               <span className={`rounded-full px-3 py-1 text-xs font-semibold ${c.published ? "bg-brand-100 text-brand-700" : "bg-slate-100 text-slate-600"}`}>
-                {c.published ? "Publicado" : "Borrador"}
+                {c.published ? "Publicado" : c.review_status === "review" ? "En revisión" : "Borrador"}
               </span>
             </li>
           ))}

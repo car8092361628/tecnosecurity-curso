@@ -4,17 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { generateCertificateCode } from "@/lib/certificates";
+import { slugify } from "@/lib/slug";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
-
-function slugify(text: string) {
-  return text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
 
 export async function createCourse(formData: FormData) {
   const { supabase, tenant } = await requireAdmin();
@@ -27,79 +19,6 @@ export async function createCourse(formData: FormData) {
     .single();
   if (error) redirect(`/admin?error=${encodeURIComponent(error.message)}`);
   redirect(`/admin/cursos/${data.id}`);
-}
-
-export async function updateCourse(formData: FormData) {
-  const { supabase, tenant } = await requireAdmin();
-  const id = str(formData, "id");
-  const { error } = await supabase
-    .from("courses")
-    .update({
-      title: str(formData, "title"),
-      slug: slugify(str(formData, "slug")),
-      summary: str(formData, "summary"),
-      description: str(formData, "description"),
-      image_url: str(formData, "image_url") || null,
-      published: formData.get("published") === "on",
-    })
-    .eq("id", id)
-    .eq("tenant_id", tenant.id);
-  if (error) redirect(`/admin/cursos/${id}?error=${encodeURIComponent(error.message)}`);
-  revalidatePath("/", "layout");
-  redirect(`/admin/cursos/${id}?ok=1`);
-}
-
-export async function deleteCourse(formData: FormData) {
-  const { supabase, tenant } = await requireAdmin();
-  await supabase.from("courses").delete().eq("id", str(formData, "id")).eq("tenant_id", tenant.id);
-  revalidatePath("/", "layout");
-  redirect("/admin");
-}
-
-// Evita tocar cursos de otra empresa (importante para el superadministrador, que puede ver todas).
-async function assertOwnCourse(supabase: Awaited<ReturnType<typeof requireAdmin>>["supabase"], tenantId: string, courseId: string) {
-  const { data } = await supabase.from("courses").select("id").eq("id", courseId).eq("tenant_id", tenantId).maybeSingle();
-  if (!data) redirect("/admin");
-}
-
-export async function addLesson(formData: FormData) {
-  const { supabase, tenant } = await requireAdmin();
-  const courseId = str(formData, "course_id");
-  await assertOwnCourse(supabase, tenant.id, courseId);
-  const { count } = await supabase.from("lessons").select("id", { count: "exact", head: true }).eq("course_id", courseId);
-  await supabase.from("lessons").insert({
-    course_id: courseId,
-    position: (count ?? 0) + 1,
-    title: str(formData, "title"),
-    video_url: str(formData, "video_url") || null,
-    content: str(formData, "content"),
-  });
-  revalidatePath(`/admin/cursos/${courseId}`);
-}
-
-export async function updateLesson(formData: FormData) {
-  const { supabase, tenant } = await requireAdmin();
-  const courseId = str(formData, "course_id");
-  await assertOwnCourse(supabase, tenant.id, courseId);
-  await supabase
-    .from("lessons")
-    .update({
-      title: str(formData, "title"),
-      position: Number(str(formData, "position")) || 1,
-      video_url: str(formData, "video_url") || null,
-      content: str(formData, "content"),
-    })
-    .eq("id", str(formData, "id"))
-    .eq("course_id", courseId);
-  revalidatePath(`/admin/cursos/${courseId}`);
-}
-
-export async function deleteLesson(formData: FormData) {
-  const { supabase, tenant } = await requireAdmin();
-  const courseId = str(formData, "course_id");
-  await assertOwnCourse(supabase, tenant.id, courseId);
-  await supabase.from("lessons").delete().eq("id", str(formData, "id")).eq("course_id", courseId);
-  revalidatePath(`/admin/cursos/${str(formData, "course_id")}`);
 }
 
 export async function issueCertificate(formData: FormData) {
