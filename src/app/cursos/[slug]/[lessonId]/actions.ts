@@ -5,24 +5,34 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 
 export async function toggleComplete(formData: FormData) {
-  const lessonId = String(formData.get("lesson_id"));
-  const slug = String(formData.get("slug"));
+  const lessonId = String(formData.get("lesson_id") ?? "");
+  const slug = String(formData.get("slug") ?? "");
   const nextId = formData.get("next_id");
-  const { supabase, user } = await requireUser(`/cursos/${slug}/${lessonId}`);
+  const coursePath = `/cursos/${encodeURIComponent(slug)}`;
+  const lessonPath = `${coursePath}/${encodeURIComponent(lessonId)}`;
+  const { supabase, user } = await requireUser(lessonPath);
+  const feedback = (msg: string) => redirect(`${lessonPath}?progreso=${encodeURIComponent(msg)}`);
+
+  // El curso se obtiene de la lección autorizada por RLS, no de un campo oculto.
+  const { data: lesson, error: lessonError } = await supabase
+    .from("lessons").select("course_id").eq("id", lessonId).maybeSingle();
+  if (lessonError || !lesson) redirect(`${coursePath}?msg=${encodeURIComponent("Esta lección no está disponible.")}`);
 
   if (formData.get("done") === "1") {
-    await supabase.from("progress").delete().eq("user_id", user.id).eq("lesson_id", lessonId);
+    const { error } = await supabase.from("progress").delete().eq("user_id", user.id).eq("lesson_id", lessonId);
+    if (error) feedback("No pudimos actualizar tu progreso. Intenta de nuevo.");
   } else {
-    await supabase.from("progress").upsert({ user_id: user.id, lesson_id: lessonId });
-    // Quien avanza en un curso queda inscrito (cuenta como alumno y puede dejar su reseña).
-    const courseId = String(formData.get("course_id") ?? "");
-    if (courseId) await supabase.from("enrollments").upsert({ user_id: user.id, course_id: courseId }, { ignoreDuplicates: true });
+    const { data: enrolled, error: enrollmentError } = await supabase.rpc("is_enrolled", { p_course: lesson.course_id });
+    if (enrollmentError || enrolled !== true) feedback("Necesitas una inscripción vigente para marcar esta lección.");
+    const { error } = await supabase.from("progress").upsert({ user_id: user.id, lesson_id: lessonId });
+    if (error) feedback("No pudimos guardar tu progreso. Verifica tu inscripción e intenta de nuevo.");
   }
-  revalidatePath(`/cursos/${slug}`);
+  revalidatePath(coursePath);
+  revalidatePath(lessonPath);
   if (formData.get("done") !== "1" && typeof nextId === "string" && nextId) {
-    redirect(`/cursos/${slug}/${nextId}`);
+    const { data: next } = await supabase.from("lessons").select("id").eq("id", nextId).eq("course_id", lesson.course_id).maybeSingle();
+    if (next) redirect(`${coursePath}/${next.id}`);
   }
-  revalidatePath(`/cursos/${slug}/${lessonId}`);
 }
 
 const back = (slug: string, lessonId: string, msg?: string) =>
@@ -85,7 +95,8 @@ export async function submitAssignment(formData: FormData) {
     { onConflict: "lesson_id,user_id" },
   );
   if (error) done(error.message.includes("calificada") ? "La tarea ya fue calificada y no se puede cambiar." : "No se pudo entregar. Revisa que estés inscrito en el curso.");
-  await supabase.from("progress").upsert({ user_id: user.id, lesson_id: lessonId });
+  const { error: progressError } = await supabase.from("progress").upsert({ user_id: user.id, lesson_id: lessonId });
   revalidatePath(`/cursos/${slug}`);
+  if (progressError) done("Tarea entregada, pero no pudimos actualizar el progreso. Revisa tu inscripción.");
   done("¡Tarea entregada! Te avisaremos aquí cuando tenga nota.");
 }
