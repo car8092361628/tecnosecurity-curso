@@ -22,7 +22,8 @@ function linkedInUrl(c: { code: string; course_title: string; issued_at: string;
   return `https://www.linkedin.com/profile/add?${params}`;
 }
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: PageProps<"/mi-cuenta">) {
+  const sp = await searchParams;
   const { supabase, user, profile, tenant } = await requireUser("/mi-cuenta");
   const origin = await currentOrigin();
 
@@ -49,6 +50,7 @@ export default async function AccountPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
       <h1 className="text-3xl font-bold">Hola, {profile?.first_name || user.email}</h1>
+      {sp.ok === "contrasena" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Tu contraseña se cambió correctamente.</p>}
 
       <h2 className="mt-10 text-xl font-bold">Mis cursos</h2>
       {courses.size === 0 ? (

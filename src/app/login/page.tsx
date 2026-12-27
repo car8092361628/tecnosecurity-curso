@@ -31,6 +31,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <div><label className="label" htmlFor="email">Correo</label><input className="input" id="email" name="email" type="email" required autoComplete="email" /></div>
           <div><label className="label" htmlFor="password">Contraseña</label><input className="input" id="password" name="password" type="password" minLength={8} required autoComplete={mode === "registro" ? "new-password" : "current-password"} /></div>
           <button className="btn w-full">{mode === "registro" ? "Crear cuenta" : "Entrar"}</button>
+          {mode === "entrar" && (
+            <p className="text-center text-sm"><Link className="text-brand-700 hover:underline" href="/recuperar">¿Olvidaste tu contraseña?</Link></p>
+          )}
         </form>
         <p className="mt-6 text-center text-sm text-slate-600">
           {mode === "registro" ? (

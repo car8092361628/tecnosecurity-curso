@@ -47,3 +47,26 @@ export async function signOut() {
   await supabase.auth.signOut();
   redirect("/");
 }
+
+/** Envía el correo para elegir una contraseña nueva. Siempre responde igual, exista o no la cuenta. */
+export async function requestPasswordReset(formData: FormData) {
+  const supabase = await createClient();
+  const email = String(formData.get("email") ?? "").trim();
+  if (email) {
+    await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${await currentOrigin()}/auth/confirm?next=/nueva-contrasena`,
+    });
+  }
+  redirect(`/recuperar?enviado=1`);
+}
+
+export async function updatePassword(formData: FormData) {
+  const supabase = await createClient();
+  const password = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirm") ?? "");
+  if (password.length < 8) redirect(`/nueva-contrasena?error=${encodeURIComponent("La contraseña debe tener al menos 8 caracteres.")}`);
+  if (password !== confirm) redirect(`/nueva-contrasena?error=${encodeURIComponent("Las contraseñas no coinciden.")}`);
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) redirect(`/nueva-contrasena?error=${encodeURIComponent("No se pudo cambiar la contraseña. Pide un enlace nuevo.")}`);
+  redirect(`/mi-cuenta?ok=contrasena`);
+}
