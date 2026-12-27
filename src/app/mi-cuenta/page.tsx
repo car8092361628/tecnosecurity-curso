@@ -54,7 +54,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
 
       <h2 className="mt-10 text-xl font-bold">Mis cursos</h2>
       {courses.size === 0 ? (
-        <p className="mt-2 text-slate-600">Aún no empiezas ningún curso. <Link className="font-semibold text-brand-700" href="/#cursos">Ver cursos</Link></p>
+        <p className="mt-2 text-slate-600">Aún no empiezas ningún curso. <Link className="font-semibold text-brand-700" href="/cursos">Ver cursos</Link></p>
       ) : (
         <ul className="mt-4 grid gap-3 md:grid-cols-2">
           {[...courses.values()].map((c) => (

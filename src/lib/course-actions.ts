@@ -19,6 +19,13 @@ export async function saveCourse(formData: FormData) {
     summary: str(formData, "summary"),
     description: str(formData, "description"),
     image_url: str(formData, "image_url") || null,
+    category_id: str(formData, "category_id") || null,
+    level: ["principiante", "intermedio", "avanzado"].includes(str(formData, "level")) ? str(formData, "level") : "todos",
+    language: str(formData, "language").slice(0, 40) || "Español",
+    estimated_hours: Math.min(1000, Math.max(0, Number.parseInt(str(formData, "estimated_hours"), 10) || 0)) || null,
+    what_you_learn: str(formData, "what_you_learn").slice(0, 4000),
+    requirements: str(formData, "requirements").slice(0, 4000),
+    promo_video_url: str(formData, "promo_video_url") || null,
   };
   // Solo el administrador publica o despublica; para el instructor lo decide la revisión.
   if (area === "admin") values.published = formData.get("published") === "on";

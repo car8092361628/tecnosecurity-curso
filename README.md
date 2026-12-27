@@ -23,7 +23,7 @@ Plataforma propia para publicar cursos de tecnología y seguridad, con lecciones
 ## Cómo ponerla en marcha
 
 1. Crea un proyecto gratis en [supabase.com](https://supabase.com).
-2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) y por último con [`supabase/instructores.sql`](supabase/instructores.sql). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`.
+2. En Supabase, abre **SQL Editor**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y ejecútalo. Después haz lo mismo con [`supabase/multiempresa.sql`](supabase/multiempresa.sql) luego con [`supabase/examenes.sql`](supabase/examenes.sql) luego con [`supabase/instructores.sql`](supabase/instructores.sql) y por último con [`supabase/catalogo.sql`](supabase/catalogo.sql). No vuelvas a ejecutar `schema.sql` después de `multiempresa.sql`.
 3. Copia `.env.example` como `.env.local` y completa `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (en Supabase: **Project Settings → API**).
 4. Instala y arranca:
 
@@ -72,6 +72,13 @@ La plataforma puede servir a varias empresas a la vez. Cada empresa tiene su pro
 - La nota se calcula en la base de datos; el navegador nunca recibe las respuestas correctas. Al aprobar se emite el certificado con QR al instante, con el prefijo de la empresa.
 - En la tabla de resultados puedes **dar otro intento** a un alumno que reprobó.
 - `examenes.sql` se puede volver a ejecutar sin perder datos.
+
+## Catálogo y reseñas
+
+- `/cursos` es el catálogo: búsqueda por texto, categorías, filtros por nivel y duración, y orden por más populares, mejor valorados o más recientes.
+- La página de cada curso funciona como página de venta: video de presentación, qué aprenderás, requisitos, nivel, horas, estrellas y número de alumnos.
+- El alumno se inscribe gratis en un clic. Solo los inscritos pueden dejar una reseña (una por curso, de 1 a 5 estrellas); el nombre que se muestra sale de su perfil.
+- El administrador crea las categorías en `/admin/categorias`. El instructor elige categoría, nivel, horas, idioma y video al editar su curso.
 
 ## Instructores
 

@@ -47,6 +47,7 @@ export default async function LessonPage({ params }: PageProps<"/cursos/[slug]/[
           {prev ? <Link className="btn-secondary" href={`/cursos/${slug}/${prev.id}`}>← Anterior</Link> : <span />}
           <form action={toggleComplete}>
             <input type="hidden" name="lesson_id" value={lesson.id} />
+            <input type="hidden" name="course_id" value={course.id} />
             <input type="hidden" name="slug" value={slug} />
             <input type="hidden" name="done" value={isDone ? "1" : "0"} />
             <input type="hidden" name="next_id" value={next?.id ?? ""} />
