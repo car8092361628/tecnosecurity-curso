@@ -4,6 +4,7 @@ import "./globals.css";
 import Link from "next/link";
 import { Header } from "@/components/header";
 import { Tracker } from "@/components/tracker";
+import { InvitationBar } from "@/components/invitation-bar";
 import { cookies } from "next/headers";
 import { currentOrigin, DEFAULT_TENANT_SLUG, getTenant, SITE_COOKIE } from "@/lib/tenant";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
@@ -41,6 +42,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             Estás en el sitio de {tenant.name}. <a className="font-semibold underline" href={`/e/${DEFAULT_TENANT_SLUG}`}>Salir a la plataforma principal</a>
           </div>
         )}
+        {tenant && <InvitationBar />}
         <Header />
         <main className="flex-1">{children}</main>
         <footer className="border-t border-slate-200 bg-white py-8 text-center text-sm text-slate-500">

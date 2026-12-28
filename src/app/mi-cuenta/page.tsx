@@ -3,7 +3,8 @@ import { requireUser } from "@/lib/auth";
 import { OnboardingBanner } from "@/components/onboarding-banner";
 import { MODALITY_LABEL, certificateStatus, formatDate, verifyUrl } from "@/lib/certificates";
 import { tenantCourses } from "@/lib/tenant-courses";
-import { currentOrigin } from "@/lib/tenant";
+import { currentOrigin, siteLink } from "@/lib/tenant";
+import { acceptInvitation } from "@/app/invitaciones/actions";
 
 export const metadata = { title: "Mi cuenta" };
 
@@ -49,12 +50,33 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
     .select("code, course_title, modality, issued_at, expires_at, revoked, last_name")
     .eq("user_id", user.id)
     .order("issued_at", { ascending: false });
+  const { data: invitationRows } = await supabase.rpc("my_invitations");
+  const invitations = (invitationRows ?? []) as { tenant_id: string; tenant_slug: string; tenant_name: string }[];
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
       <h1 className="text-3xl font-bold">Hola, {profile?.first_name || user.email}</h1>
       {sp.ok === "contrasena" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Tu contraseña se cambió correctamente.</p>}
 
+      {sp.invitacion === "error" && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">No pudimos aceptar esa invitación. Puede que la empresa la haya retirado.</p>}
+      {invitations.length > 0 && (
+        <section className="card mt-6">
+          <h2 className="text-lg font-semibold">Invitaciones de empresas</h2>
+          <p className="mt-1 text-sm text-slate-600">Al aceptar, la empresa verá tu nombre, tu correo y tu avance en sus cursos.</p>
+          <ul className="mt-3 divide-y divide-slate-100">
+            {invitations.map((i) => (
+              <li key={i.tenant_id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                <span className="font-medium">{i.tenant_name}</span>
+                <form action={acceptInvitation}>
+                  <input type="hidden" name="tenant_id" value={i.tenant_id} />
+                  <input type="hidden" name="next" value={siteLink(i.tenant_slug)} />
+                  <button className="btn px-3 py-1 text-sm">Aceptar e ir a su sitio</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="mt-6"><OnboardingBanner supabase={supabase} userId={user.id} /></div>
       <p className="mt-4 text-sm text-slate-600">
         <Link className="font-semibold text-brand-700" href="/primeros-pasos">Primeros pasos</Link>
