@@ -44,10 +44,10 @@ export async function confirmEmailCode(formData: FormData) {
   const token = cleanCode(formData.get("code"));
   const back = (msg: string) => redirect(`/confirmar-correo?next=${encodeURIComponent(next)}&error=${encodeURIComponent(msg)}`);
   if (!email) redirect(`/login?next=${encodeURIComponent(next)}`);
-  if (token.length < 6) back("Escriba el código completo que le llegó al correo.");
+  if (token.length < 6) back("Escribe el código completo que te llegó al correo.");
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
-  if (error) back("El código no es correcto o ya venció. Revise el último correo o pida uno nuevo.");
+  if (error) back("El código no es correcto o ya venció. Revisa el último correo o pide uno nuevo.");
   (await cookies()).delete(CONFIRM_COOKIE);
   redirect(next);
 }
@@ -88,7 +88,15 @@ export async function signUp(formData: FormData) {
       emailRedirectTo: `${await currentOrigin()}/login?next=${encodeURIComponent(next)}`,
     },
   });
-  if (error) redirect(`/login?mode=registro&role=${encodeURIComponent(role)}&error=${encodeURIComponent(error.message)}`);
+  if (error) {
+    // Los límites de envío de Supabase llegan en inglés: los explicamos.
+    const msg = /rate limit/i.test(error.message)
+      ? "Se enviaron demasiados correos en poco tiempo. Espera unos minutos e inténtalo de nuevo."
+      : /security purposes/i.test(error.message)
+        ? "Espera un minuto antes de intentarlo de nuevo."
+        : error.message;
+    redirect(`/login?mode=registro&role=${encodeURIComponent(role)}&error=${encodeURIComponent(msg)}`);
+  }
   if (!data.session) {
     // La cuenta queda pendiente hasta escribir el código que llegó al correo (o abrir el enlace).
     await rememberConfirmEmail(String(formData.get("email") ?? "").trim());
