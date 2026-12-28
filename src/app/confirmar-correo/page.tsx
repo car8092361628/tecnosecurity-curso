@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { safePath } from "@/lib/safe-path";
 import { confirmEmailCode, pendingConfirmEmail, resendEmailCode } from "../login/actions";
 
 export const metadata = { title: "Confirma tu correo" };
@@ -12,7 +13,7 @@ function mask(email: string) {
 
 export default async function ConfirmEmailPage({ searchParams }: PageProps<"/confirmar-correo">) {
   const sp = await searchParams;
-  const next = typeof sp.next === "string" && sp.next.startsWith("/") && !sp.next.startsWith("//") ? sp.next : "/";
+  const next = safePath(sp.next);
   const error = typeof sp.error === "string" ? sp.error : null;
   const email = await pendingConfirmEmail();
 

@@ -4,18 +4,14 @@ import { getT } from "@/i18n/server";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { cleanCode, mfaState } from "@/lib/mfa";
+import { safePath } from "@/lib/safe-path";
 import { createClient } from "@/lib/supabase/server";
 import { currentOrigin, getTenant } from "@/lib/tenant";
-
-function safeNext(value: FormDataEntryValue | null) {
-  const next = typeof value === "string" ? value : "/";
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/";
-}
 
 export async function signIn(formData: FormData) {
   const { t } = await getT();
   const supabase = await createClient();
-  const next = safeNext(formData.get("next"));
+  const next = safePath(formData.get("next"));
   const { error } = await supabase.auth.signInWithPassword({
     email: String(formData.get("email") ?? ""),
     password: String(formData.get("password") ?? ""),
@@ -39,7 +35,7 @@ export async function pendingConfirmEmail() {
 
 /** Confirma la cuenta nueva con el código de 6 dígitos que llegó al correo. */
 export async function confirmEmailCode(formData: FormData) {
-  const next = safeNext(formData.get("next"));
+  const next = safePath(formData.get("next"));
   const email = await pendingConfirmEmail();
   const token = cleanCode(formData.get("code"));
   const back = (msg: string) => redirect(`/confirmar-correo?next=${encodeURIComponent(next)}&error=${encodeURIComponent(msg)}`);
@@ -54,7 +50,7 @@ export async function confirmEmailCode(formData: FormData) {
 
 /** Vuelve a enviar el código. Supabase limita cuántas veces se puede pedir seguido. */
 export async function resendEmailCode(formData: FormData) {
-  const next = safeNext(formData.get("next"));
+  const next = safePath(formData.get("next"));
   const email = await pendingConfirmEmail();
   if (!email) redirect(`/login?next=${encodeURIComponent(next)}`);
   const supabase = await createClient();
@@ -73,7 +69,7 @@ export async function signUp(formData: FormData) {
   if (role === "empresa" && companyName.length < 2) {
     redirect(`/login?mode=registro&role=empresa&error=${encodeURIComponent(t("Escribe el nombre de la empresa."))}`);
   }
-  const next = role === "instructor" || role === "empresa" ? `/registro/${role}` : safeNext(formData.get("next"));
+  const next = role === "instructor" || role === "empresa" ? `/registro/${role}` : safePath(formData.get("next"));
   const { data, error } = await supabase.auth.signUp({
     email: String(formData.get("email") ?? ""),
     password: String(formData.get("password") ?? ""),
@@ -110,7 +106,7 @@ export async function signInWithProvider(formData: FormData) {
   const { t } = await getT();
   const provider = formData.get("provider") === "apple" ? "apple" : "google";
   const role = String(formData.get("role") ?? "alumno");
-  const next = role === "instructor" || role === "empresa" ? `/registro/${role}` : safeNext(formData.get("next"));
+  const next = role === "instructor" || role === "empresa" ? `/registro/${role}` : safePath(formData.get("next"));
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider,

@@ -10,19 +10,19 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
   const sp = await searchParams;
   const { supabase, tenant } = await requireAdmin();
   const [{ data: settings }, { data: payments }, { data: balances }, { data: payouts }] = await Promise.all([
-    supabase.from("tenants").select("instructor_share").eq("id", tenant.id).maybeSingle(),
+    supabase.rpc("tenant_private", { p_tenant: tenant.id }).maybeSingle<{ instructor_share: number }>(),
     supabase
       .from("payments")
-      .select("id, course_title, amount_cents, instructor_cents, platform_cents, status, provider_order_id, completed_at, created_at")
+      .select("id, course_title, amount_cents, instructor_cents, platform_cents, refunded_cents, status, provider_order_id, completed_at, created_at")
       .eq("tenant_id", tenant.id)
-      .neq("status", "created")
+      .in("status", ["completed", "refunded", "failed"])
       .order("created_at", { ascending: false })
       .limit(300),
     supabase.rpc("instructor_balances", { p_tenant: tenant.id }),
     supabase.from("payouts").select("id, instructor_id, amount_cents, note, paid_at").eq("tenant_id", tenant.id).order("paid_at", { ascending: false }).limit(100),
   ]);
   const completed = (payments ?? []).filter((p) => p.status === "completed");
-  const total = completed.reduce((s, p) => s + p.amount_cents, 0);
+  const total = completed.reduce((s, p) => s + p.amount_cents - p.refunded_cents, 0);
   const platform = completed.reduce((s, p) => s + p.platform_cents, 0);
   const list = ((balances ?? []) as Balance[]).filter((b) => Number(b.earned_cents) > 0 || Number(b.paid_cents) > 0);
   const nameOf = new Map(((balances ?? []) as Balance[]).map((b) => [b.instructor_id, b.display_name]));
@@ -92,7 +92,7 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
                 <tr key={p.id} className="border-t border-slate-100">
                   <td className="p-3">{new Date(p.completed_at ?? p.created_at).toLocaleDateString("es")}</td>
                   <td className="p-3">{p.course_title}</td>
-                  <td className="p-3">{{ completed: "Pagado", refunded: "Reembolsado", failed: "Rechazado" }[p.status as string] ?? p.status}</td>
+                  <td className="p-3">{{ completed: "Pagado", refunded: "Reembolsado", failed: "Rechazado" }[p.status as string] ?? p.status}{p.status === "completed" && p.refunded_cents > 0 && ` (devuelto ${formatPrice(p.refunded_cents)})`}</td>
                   <td className="p-3 text-right">{formatPrice(p.amount_cents)}</td>
                   <td className="p-3 text-right">{formatPrice(p.instructor_cents)}</td>
                   <td className="p-3 text-right">{formatPrice(p.platform_cents)}</td>

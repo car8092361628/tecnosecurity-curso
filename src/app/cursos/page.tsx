@@ -2,6 +2,7 @@ import { getT, pageMetadata } from "@/i18n/server";
 import Link from "next/link";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/setup-notice";
+import { EmptyCatalog } from "@/components/empty-catalog";
 import { CourseCard } from "@/components/course-card";
 import { getTenant } from "@/lib/tenant";
 import { withCatalogData } from "@/lib/catalog";
@@ -113,7 +114,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/cursos">
 
       <p className="mt-6 text-sm text-slate-500">{t(courses.length === 1 ? "{n} curso" : "{n} cursos", { n: courses.length })}</p>
       {courses.length === 0 ? (
-        <p className="mt-4 text-slate-600">{t("No encontramos cursos con esos filtros.")} <Link className="text-brand-700 hover:underline" href="/cursos">{t("Ver todos")}</Link></p>
+        <EmptyCatalog next="/cursos">{t("No encontramos cursos con esos filtros.")} <Link className="text-brand-700 hover:underline" href="/cursos">{t("Ver todos")}</Link></EmptyCatalog>
       ) : (
         <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {courses.map((c) => <CourseCard key={c.id} c={c} />)}

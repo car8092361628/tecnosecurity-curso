@@ -16,7 +16,7 @@ type TenantRow = {
   courses: { count: number }[];
   course_licenses: { count: number }[];
 };
-type IdentityRow = { id: string; legal_name: string; id_type: string; id_number: string };
+type IdentityRow = { tenant_id: string; legal_name: string; id_type: string; id_number: string };
 
 export default async function TenantsAdmin({ searchParams }: PageProps<"/admin/empresas">) {
   const { supabase } = await requireSuperAdmin();
@@ -26,9 +26,9 @@ export default async function TenantsAdmin({ searchParams }: PageProps<"/admin/e
     .select("id, slug, name, active, created_at, tenant_domains(domain), memberships(count), courses!courses_tenant_id_fkey(count), course_licenses(count)")
     .order("created_at");
   const tenants = (data ?? []) as unknown as TenantRow[];
-  // Aparte, para que la página funcione aunque aún no se haya ejecutado certificado-empresa.sql
-  const { data: idData, error: idError } = await supabase.from("tenants").select("id, legal_name, id_type, id_number");
-  const identities = new Map(((idData ?? []) as IdentityRow[]).map((r) => [r.id, r]));
+  // Los datos fiscales no se leen de la tabla pública: la función los entrega solo al administrador.
+  const { data: idData, error: idError } = await supabase.rpc("tenant_private");
+  const identities = new Map(((idData ?? []) as IdentityRow[]).map((r) => [r.tenant_id, r]));
   const root = process.env.ROOT_DOMAIN;
   const autoVercel = vercelConfigured();
   const autoSupabase = supabaseAuthConfigured();

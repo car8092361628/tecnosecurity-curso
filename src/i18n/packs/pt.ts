@@ -400,4 +400,9 @@ export const pt: Record<MessageKey, string> = {
   "PayPal no confirmó el pago. No se te cobró.": "O PayPal não confirmou o pagamento. Nada foi cobrado.",
   "Tu pago está en revisión en PayPal. Te inscribiremos apenas se confirme.": "Seu pagamento está em análise no PayPal. Faremos sua inscrição assim que for confirmado.",
   "Hubo un problema al confirmar el pago. Escríbenos y lo revisamos.": "Houve um problema ao confirmar o pagamento. Escreva para nós e vamos verificar.",
+  "Esta orden ya no es válida. Recarga la página e inténtalo de nuevo.": "Este pedido não é mais válido. Recarregue a página e tente novamente.",
+  "Ya estás inscrito en este curso. No se te cobró.": "Você já está inscrito neste curso. Nada foi cobrado.",
+  "Ya recibimos tu pago. Recarga la página para entrar al curso.": "Já recebemos seu pagamento. Recarregue a página para acessar o curso.",
+  "Los cursos de esta empresa son solo para sus miembros.": "Os cursos desta empresa são apenas para seus membros.",
+  "Este curso es solo para miembros de la empresa.": "Este curso é apenas para membros da empresa.",
 };

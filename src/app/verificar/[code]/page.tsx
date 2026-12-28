@@ -2,7 +2,7 @@ import { getT, pageMetadata } from "@/i18n/server";
 import Link from "next/link";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/setup-notice";
-import { getTenant, identityLabel, tenantIdentity } from "@/lib/tenant";
+import { certificateIssuer, getTenant, identityLabel } from "@/lib/tenant";
 import { MODALITY_LABEL, certificateStatus, formatDate, normalizeCode } from "@/lib/certificates";
 
 export const generateMetadata = pageMetadata("Resultado de verificación", { robots: { index: false } });
@@ -35,7 +35,7 @@ export default async function VerifyResult({ params }: PageProps<"/verificar/[co
   }
 
   const status = certificateStatus(cert);
-  const identity = identityLabel(await tenantIdentity(tenant.id), true);
+  const identity = identityLabel(await certificateIssuer(tenant.id, cert.code), true);
   const style = STATUS_STYLE[status];
   return (
     <div className="mx-auto max-w-xl px-4 py-16">
