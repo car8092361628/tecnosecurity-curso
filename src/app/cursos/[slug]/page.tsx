@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { RichText } from "@/components/rich-text";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
@@ -197,7 +198,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
             </div>
           )}
           <h2 className="text-xl font-bold">Descripción</h2>
-          <div className="mt-2 whitespace-pre-line text-slate-700">{course.description}</div>
+          <RichText text={course.description} className="mt-2" />
           {reqs.length > 0 && (
             <>
               <h2 className="mt-8 text-xl font-bold">Requisitos</h2>
