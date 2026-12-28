@@ -5,6 +5,7 @@ import { SetupNotice } from "@/components/setup-notice";
 import { getTenant, type Tenant } from "@/lib/tenant";
 import { CourseCard, type CourseCardData } from "@/components/course-card";
 import { withCatalogData } from "@/lib/catalog";
+import { localizeCourses } from "@/lib/course-translations";
 import { tenantCourses, withLicensePrice } from "@/lib/tenant-courses";
 
 const FEATURES = [
@@ -15,7 +16,7 @@ const FEATURES = [
 ] as const;
 
 export default async function Home() {
-  const { t, tr } = await getT();
+  const { lang, t, tr } = await getT();
   let courses: CourseCardData[] = [];
   let tenant: Tenant | null = null;
   if (isSupabaseConfigured()) {
@@ -24,12 +25,12 @@ export default async function Home() {
     const { ids } = await tenantCourses(supabase, tenant.id);
     const { data } = await supabase
       .from("courses")
-      .select("id, tenant_id, slug, title, summary, image_url, level, estimated_hours, instructor_id, price_cents")
+      .select("id, tenant_id, slug, title, summary, language, image_url, level, estimated_hours, instructor_id, price_cents")
       .in("id", ids)
       .eq("published", true)
       .order("created_at", { ascending: false })
       .limit(6);
-    courses = await withCatalogData(supabase, tenant.id, withLicensePrice(data ?? [], tenant.id));
+    courses = await withCatalogData(supabase, tenant.id, withLicensePrice(await localizeCourses(supabase, lang, data ?? []), tenant.id));
   }
 
   return (

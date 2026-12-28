@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { Countdown } from "./countdown";
 import { tenantCourses } from "@/lib/tenant-courses";
+import { courseText, orOriginal, sourceLang } from "@/lib/course-translations";
 import { startExam, submitExam } from "./actions";
 
 export const generateMetadata = pageMetadata("Examen");
@@ -19,7 +20,7 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
   const { supabase, user, tenant } = await requireUser(`/cursos/${slug}/examen`);
 
   const { ids } = await tenantCourses(supabase, tenant.id);
-  const { data: course } = await supabase.from("courses").select("id, title").in("id", ids).eq("slug", slug).maybeSingle();
+  const { data: course } = await supabase.from("courses").select("id, title, language").in("id", ids).eq("slug", slug).maybeSingle();
   if (!course) notFound();
   const { data: exam } = await supabase
     .from("exams")
@@ -27,6 +28,10 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
     .eq("course_id", course.id)
     .maybeSingle();
   if (!exam || !exam.published) notFound();
+  const text = await courseText(supabase, course, lang);
+  course.title = text("course", course.id, "title", course.title);
+  exam.title = text("exam", exam.id, "title", exam.title);
+  exam.instructions = text("exam", exam.id, "instructions", exam.instructions);
   const { data: enrollment, error: enrollmentError } = await supabase.rpc("is_enrolled", { p_course: course.id });
   const enrolled = !enrollmentError && enrollment === true;
 
@@ -53,7 +58,14 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
   const attemptId = typeof sp.intento === "string" ? sp.intento : null;
   if (attemptId && open && open.id === attemptId) {
     const { data: qs, error: questionsError } = await supabase.rpc("exam_attempt_questions", { p_attempt: attemptId });
-    const questions = (qs ?? []) as Question[];
+    // La base solo entrega una pregunta traducida si su original no cambió: las opciones están en el mismo orden.
+    const { data: translated } = lang === sourceLang(course.language) ? { data: null } : await supabase.rpc("exam_attempt_translations", { p_attempt: attemptId, p_lang: lang });
+    const byId = new Map(((translated ?? []) as Pick<Question, "id" | "prompt" | "options">[]).map((q) => [q.id, q]));
+    const questions = ((qs ?? []) as Question[]).map((q) => ({
+      ...q,
+      prompt: orOriginal(byId.get(q.id)?.prompt, q.prompt),
+      options: q.options.map((o, i) => orOriginal(byId.get(q.id)?.options[i], o)),
+    }));
     if (questionsError || !questions.length) {
       return (
         <div className="mx-auto max-w-3xl space-y-4 px-4 py-10">

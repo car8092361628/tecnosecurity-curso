@@ -11,6 +11,7 @@ import { ProtectedPlayer } from "@/components/protected-player";
 import { KIND_ICON, KIND_LABEL, orderCurriculum, type LessonKind, type SyllabusRow } from "@/lib/curriculum";
 import { LocalTime } from "@/components/local-time";
 import { tenantCourses } from "@/lib/tenant-courses";
+import { courseText } from "@/lib/course-translations";
 import { FileUpload } from "@/components/file-upload";
 import { answerQuestion, askQuestion, deletePost, submitAssignment, toggleComplete } from "./actions";
 
@@ -43,7 +44,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
   const { supabase, user, tenant } = await requireUser(`/cursos/${slug}/${lessonId}`);
 
   const { ids } = await tenantCourses(supabase, tenant.id);
-  const { data: course } = await supabase.from("courses").select("id, title, published, sequential").in("id", ids).eq("slug", slug).maybeSingle();
+  const { data: course } = await supabase.from("courses").select("id, title, language, published, sequential").in("id", ids).eq("slug", slug).maybeSingle();
   if (!course) notFound();
   const [{ data: syllabus }, { data: sections }, { data: enrollment, error: enrollmentError }, { data: canEdit }, { data: lesson }] = await Promise.all([
     supabase.rpc("course_syllabus", { p_course: course.id }),
@@ -64,6 +65,13 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
   const enrolled = !enrollmentError && enrollment === true;
   if (!lesson || (!enrolled && !canEdit && !lesson.is_preview)) redirect(`/cursos/${slug}?msg=${encodeURIComponent(t("Necesitas una inscripción vigente para ver esta lección."))}`);
   const canSeeAll = enrolled || !!canEdit;
+  // Textos en el idioma de la visita; donde falta la traducción queda el original.
+  const text = await courseText(supabase, course, lang, lesson.id);
+  course.title = text("course", course.id, "title", course.title);
+  lesson.title = text("lesson", lesson.id, "title", lesson.title);
+  lesson.content = text("content", lesson.id, "text", lesson.content);
+  for (const l of lessons) l.title = text("lesson", l.id, "title", l.title);
+  for (const { section } of groups) if (section) section.title = text("section", section.id, "title", section.title);
 
   const { data: progress } = await supabase.from("progress").select("lesson_id").eq("user_id", user.id).in("lesson_id", lessons.map((l) => l.id));
   const done = new Set((progress ?? []).map((p) => p.lesson_id));

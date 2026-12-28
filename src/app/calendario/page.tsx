@@ -3,13 +3,14 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { LocalTime } from "@/components/local-time";
 import { tenantCourses } from "@/lib/tenant-courses";
+import { lessonTitles, localizeCourses } from "@/lib/course-translations";
 
 export const generateMetadata = pageMetadata("Mi calendario");
 
 type Item = { lesson_id: string; course_id: string; course_slug: string; course_title: string; lesson_title: string; kind: "en_vivo" | "tarea"; at: string; submitted: boolean };
 
 export default async function CalendarPage() {
-  const { t } = await getT();
+  const { lang, t } = await getT();
   const { supabase, tenant } = await requireUser("/calendario");
   const now = new Date().getTime();
   const from = new Date(now - 14 * 86400000).toISOString();
@@ -19,7 +20,11 @@ export default async function CalendarPage() {
     tenantCourses(supabase, tenant.id),
   ]);
   const offered = new Set(ids);
-  const items = ((data ?? []) as Item[]).filter((i) => offered.has(i.course_id));
+  const rows = ((data ?? []) as Item[]).filter((i) => offered.has(i.course_id));
+  const { data: courseRows } = await supabase.from("courses").select("id, title, language").in("id", [...new Set(rows.map((i) => i.course_id))]);
+  const [courses, titles] = await Promise.all([localizeCourses(supabase, lang, courseRows ?? []), lessonTitles(supabase, lang, rows.map((i) => i.lesson_id))]);
+  const courseTitle = new Map(courses.map((c) => [c.id, c.title]));
+  const items = rows.map((i) => ({ ...i, course_title: courseTitle.get(i.course_id) ?? i.course_title, lesson_title: titles.get(i.lesson_id) ?? i.lesson_title }));
   const upcoming = items.filter((i) => new Date(i.at).getTime() >= now - 2 * 3600000);
   const past = items.filter((i) => new Date(i.at).getTime() < now - 2 * 3600000).reverse();
 

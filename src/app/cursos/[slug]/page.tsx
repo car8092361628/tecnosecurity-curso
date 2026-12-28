@@ -14,6 +14,8 @@ import { enroll, saveReview, deleteReview } from "./actions";
 import { CourseCheckout } from "@/components/course-checkout";
 import { formatPrice, isPayPalConfigured } from "@/lib/paypal";
 import { tenantCourses } from "@/lib/tenant-courses";
+import { LANG_NAME, type Lang } from "@/i18n/config";
+import { courseText, localizeCourses, publishedLangs, sourceLang } from "@/lib/course-translations";
 
 const LEVEL: Record<string, MessageKey> = { principiante: "Principiante", intermedio: "Intermedio", avanzado: "Avanzado", todos: "Todos los niveles" };
 export async function generateMetadata({ params }: PageProps<"/cursos/[slug]">): Promise<Metadata> {
@@ -21,10 +23,11 @@ export async function generateMetadata({ params }: PageProps<"/cursos/[slug]">):
   if (!isSupabaseConfigured()) return {};
   const { supabase, tenant } = await getCurrentUser();
   const { ids } = await tenantCourses(supabase, tenant.id);
-  const { data } = ids.length
-    ? await supabase.from("courses").select("title, summary, image_url").in("id", ids).eq("slug", slug).eq("published", true).maybeSingle()
+  const { data: original } = ids.length
+    ? await supabase.from("courses").select("id, title, summary, language, image_url").in("id", ids).eq("slug", slug).eq("published", true).maybeSingle()
     : { data: null };
-  const { t } = await getT();
+  const { lang, t } = await getT();
+  const [data] = original ? await localizeCourses(supabase, lang, [original]) : [];
   if (!data) return { title: t("Curso no encontrado") };
   const description = (data.summary || t("Curso {title} con certificado verificable.", { title: data.title })).slice(0, 160);
   return {
@@ -36,14 +39,14 @@ export async function generateMetadata({ params }: PageProps<"/cursos/[slug]">):
 }
 
 /** Datos de curso para Google (schema.org/Course). */
-function courseJsonLd(course: { title: string; summary: string | null; image_url: string | null }, providerName: string, rating?: { avg: number | null; count: number }) {
+function courseJsonLd(course: { title: string; summary: string | null; image_url: string | null }, providerName: string, inLanguage: Lang, rating?: { avg: number | null; count: number }) {
   const data: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "Course",
     name: course.title,
     description: course.summary || course.title,
     provider: { "@type": "Organization", name: providerName },
-    inLanguage: "es",
+    inLanguage,
   };
   if (course.image_url) data.image = course.image_url;
   if (rating?.count && rating.avg) data.aggregateRating = { "@type": "AggregateRating", ratingValue: Number(rating.avg), ratingCount: rating.count };
@@ -85,7 +88,14 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
     supabase.rpc("course_syllabus", { p_course: course.id }),
     supabase.from("sections").select("id, title, position").eq("course_id", course.id),
   ]);
-  const { groups, flat: lessons } = orderCurriculum(sectionRows ?? [], (lessonRows ?? []) as SyllabusRow[]);
+  // Textos en el idioma de la visita; donde falta la traducción queda el original.
+  const [text, otherLangs] = await Promise.all([courseText(supabase, course, lang), publishedLangs(supabase, course)]);
+  for (const field of ["title", "summary", "description", "what_you_learn", "requirements"] as const) course[field] = text("course", course.id, field, course[field]);
+  const shownLang = otherLangs.includes(lang) ? lang : sourceLang(course.language);
+  const { groups, flat: lessons } = orderCurriculum(
+    (sectionRows ?? []).map((s) => ({ ...s, title: text("section", s.id, "title", s.title) })),
+    ((lessonRows ?? []) as SyllabusRow[]).map((l) => ({ ...l, title: text("lesson", l.id, "title", l.title) })),
+  );
   const totalMinutes = lessons.reduce((sum, l) => sum + (l.duration_minutes ?? 0), 0);
 
   let done = new Set<string>();
@@ -135,7 +145,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
     course.estimated_hours ? t("{n} horas", { n: course.estimated_hours }) : null,
     total ? t("{n} lecciones", { n: total }) : null,
     totalMinutes ? t("{time} de contenido", { time: formatMinutes(totalMinutes) }) : null,
-    course.language,
+    [course.language, ...otherLangs.map((l) => LANG_NAME[l])].filter(Boolean).join(", "),
     stat?.students ? t(stat.students === 1 ? "{n} alumno" : "{n} alumnos", { n: stat.students }) : null,
   ].filter(Boolean);
   const startHref = first ? `/cursos/${slug}/${first.id}` : null;
@@ -143,7 +153,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
 
   return (
     <div>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: courseJsonLd(course, tenant.name, stat ? { avg: stat.rating_avg, count: stat.rating_count } : undefined) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: courseJsonLd(course, tenant.name, shownLang, stat ? { avg: stat.rating_avg, count: stat.rating_count } : undefined) }} />
       <section className="bg-brand-gradient py-14 text-white">
         <div className="mx-auto max-w-4xl px-4">
           <div className="flex flex-wrap gap-2 text-sm text-white/80">

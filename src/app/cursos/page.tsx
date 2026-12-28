@@ -5,6 +5,7 @@ import { SetupNotice } from "@/components/setup-notice";
 import { CourseCard } from "@/components/course-card";
 import { getTenant } from "@/lib/tenant";
 import { withCatalogData } from "@/lib/catalog";
+import { localizeCourses } from "@/lib/course-translations";
 import { tenantCourses, withLicensePrice } from "@/lib/tenant-courses";
 
 export const generateMetadata = pageMetadata("Catálogo de cursos");
@@ -35,7 +36,7 @@ const SORTS = [
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 export default async function CatalogPage({ searchParams }: PageProps<"/cursos">) {
-  const { t } = await getT();
+  const { lang, t } = await getT();
   if (!isSupabaseConfigured()) return <SetupNotice />;
   const sp = await searchParams;
   const q = one(sp.q).trim().slice(0, 80);
@@ -53,13 +54,23 @@ export default async function CatalogPage({ searchParams }: PageProps<"/cursos">
 
   let query = supabase
     .from("courses")
-    .select("id, tenant_id, slug, title, summary, image_url, level, estimated_hours, instructor_id, created_at, price_cents")
+    .select("id, tenant_id, slug, title, summary, language, image_url, level, estimated_hours, instructor_id, created_at, price_cents")
     .in("id", ids)
     .eq("published", true);
   if (q) {
     // Quita los caracteres que usa la sintaxis de filtros de PostgREST.
     const term = q.replace(/[%,()*\\]/g, " ");
-    query = query.or(`title.ilike.%${term}%,summary.ilike.%${term}%`);
+    // También busca en los títulos y resúmenes traducidos al idioma de la visita.
+    const { data: translated } = await supabase
+      .from("course_translation_items")
+      .select("course_id")
+      .eq("kind", "course")
+      .eq("lang", lang)
+      .eq("reviewed", true)
+      .in("course_id", ids)
+      .or(`data->>title.ilike.%${term}%,data->>summary.ilike.%${term}%`);
+    const byTranslation = translated?.length ? `,id.in.(${translated.map((r) => r.course_id).join(",")})` : "";
+    query = query.or(`title.ilike.%${term}%,summary.ilike.%${term}%${byTranslation}`);
   }
   if (category) query = query.eq("category_id", category.id);
   if (["principiante", "intermedio", "avanzado"].includes(level)) query = query.in("level", [level, "todos"]);
@@ -70,7 +81,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/cursos">
   if (duration === "largo") query = query.gt("estimated_hours", 20);
   const { data } = await query.order("created_at", { ascending: false }).limit(200);
 
-  const courses = await withCatalogData(supabase, tenant.id, withLicensePrice(data ?? [], tenant.id));
+  const courses = await withCatalogData(supabase, tenant.id, withLicensePrice(await localizeCourses(supabase, lang, data ?? []), tenant.id));
   if (sort === "populares") courses.sort((a, b) => b.students - a.students);
   if (sort === "valorados") courses.sort((a, b) => (Number(b.rating_avg) || 0) - (Number(a.rating_avg) || 0) || b.rating_count - a.rating_count);
 

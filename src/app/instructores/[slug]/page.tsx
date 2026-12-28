@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { localizeCourses } from "@/lib/course-translations";
 import { KIND_TITLE, recordSummary, type AcademicKind, type AcademicRecord } from "@/lib/academico";
 
 export async function generateMetadata({ params }: PageProps<"/instructores/[slug]">): Promise<Metadata> {
@@ -32,13 +33,14 @@ export default async function InstructorProfile({ params }: PageProps<"/instruct
     .eq("slug", slug)
     .maybeSingle();
   if (!ins || ins.status !== "approved") notFound();
-  const { data: courses } = await supabase
+  const { data: courseRows } = await supabase
     .from("courses")
-    .select("id, title, slug, summary")
+    .select("id, title, slug, summary, language")
     .eq("tenant_id", tenant.id)
     .eq("instructor_id", ins.user_id)
     .eq("published", true)
     .order("created_at", { ascending: false });
+  const courses = await localizeCourses(supabase, lang, courseRows ?? []);
   // Solo formación verificada y vigente, sin documentos (si academico.sql aún no se ejecutó, no se muestra nada).
   const { data: academicData } = await supabase.rpc("public_academic_records", { p_user: ins.user_id });
   const academic = (academicData ?? []) as Omit<AcademicRecord, "id" | "user_id" | "document_path" | "document_name" | "verified" | "created_at" | "description">[];
@@ -89,13 +91,13 @@ export default async function InstructorProfile({ params }: PageProps<"/instruct
       )}
       <h2 className="mt-10 text-xl font-bold">{t("Cursos de {name}", { name: ins.display_name })}</h2>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        {(courses ?? []).map((c) => (
+        {courses.map((c) => (
           <Link key={c.id} href={`/cursos/${c.slug}`} className="card hover:border-brand-400">
             <h3 className="font-bold">{c.title}</h3>
             <p className="mt-1 text-sm text-slate-600">{c.summary}</p>
           </Link>
         ))}
-        {!courses?.length && <p className="text-slate-500">{t("Pronto publicará su primer curso.")}</p>}
+        {!courses.length && <p className="text-slate-500">{t("Pronto publicará su primer curso.")}</p>}
       </div>
       <p className="mt-10 text-center text-xs text-slate-400">
         {t("¿Algo anda mal con este instructor?")} <Link className="underline hover:text-slate-600" href={`/denunciar?tipo=instructor&id=${ins.user_id}`} rel="nofollow">{t("Denunciar")}</Link>
