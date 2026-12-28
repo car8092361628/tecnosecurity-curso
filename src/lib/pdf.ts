@@ -55,6 +55,7 @@ export async function renderCertificatePdf(
   tenant: Pick<Tenant, "name" | "logo_url" | "color_from" | "color_to">,
   origin: string,
   verifyLink?: string,
+  identity?: string,
 ) {
   const link = verifyLink ?? verifyUrl(origin, cert.code);
   const pdf = await PDFDocument.create();
@@ -122,12 +123,17 @@ export async function renderCertificatePdf(
   }
   const nameSize = Math.min(15, (width - 200) / Math.max(1, bold.widthOfTextAtSize(tenant.name.toUpperCase(), 1)));
   spaced(tenant.name.toUpperCase(), top - 4, nameSize, bold, blue, 1.6);
-  top -= 52;
+  if (identity) {
+    const idSize = Math.min(9, (width - 200) / Math.max(1, regular.widthOfTextAtSize(identity, 1)));
+    center(identity, top - 17, idSize, regular, gray);
+    top -= 8;
+  }
+  top -= 48;
 
   spaced("CERTIFICADO", top, 34, serif, ink, 7);
   top -= 26;
   spaced("DE APROBACIÓN", top, 12, bold, green, 4);
-  top -= 40;
+  top -= 36;
 
   center("Se otorga el presente certificado a", top, 14, serifItalic, gray);
   top -= 46;
@@ -181,7 +187,7 @@ export async function renderCertificatePdf(
   // QR con código
   const qrPng = await QRCode.toBuffer(link, { margin: 1, width: 300, color: { dark: "#0f2a44", light: "#ffffff" } });
   const qr = await pdf.embedPng(qrPng);
-  const qrSize = 78;
+  const qrSize = 72;
   const qrX = width - 200 - qrSize / 2;
   page.drawImage(qr, { x: qrX, y: baseY + 4, width: qrSize, height: qrSize });
   center(`Código: ${cert.code}`, baseY - 8, 9.5, bold, ink, width - 200);
