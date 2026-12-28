@@ -21,5 +21,9 @@ export async function lessonYouTubeId(lessonId: string): Promise<string | null> 
     ]);
     if (enrolled !== true && !canEdit) return null;
   }
-  return youTubeId(lesson.video_url);
+  const id = youTubeId(lesson.video_url);
+  if (!id) return null;
+  // Se entrega codificado para que no aparezca tal cual en las herramientas del navegador.
+  const salt = Math.random().toString(36).slice(2, 6).padEnd(4, "0");
+  return Buffer.from(`${salt}${id.split("").reverse().join("")}`).toString("base64");
 }

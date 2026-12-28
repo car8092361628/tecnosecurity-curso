@@ -49,6 +49,34 @@ const SPOTS = [
   { top: "58%", left: "55%" },
 ];
 const RATES = [1, 1.25, 1.5, 2];
+
+/** El servidor entrega el ID codificado; aquí se decodifica (no es cifrado, solo evita que se lea a simple vista). */
+function decodeVideoRef(ref: string | null): string | null {
+  if (!ref) return null;
+  try {
+    const raw = atob(ref);
+    return raw.slice(4).split("").reverse().join("") || null;
+  } catch {
+    return null;
+  }
+}
+/** Cambia una letra del ID para que el enlace copiado no funcione. */
+function scramble(id: string) {
+  const i = Math.floor(id.length / 2);
+  return `${id.slice(0, i)}${id[i] === "x" ? "q" : "x"}${id.slice(i + 1)}Z`;
+}
+/**
+ * Detecta el inspector acoplado a la ventana (al lado o abajo). Usa la proporción del ancho para descontar
+ * el zoom del navegador. Es una estimación: no detecta el inspector en ventana aparte.
+ */
+function devtoolsOpen() {
+  if (typeof window === "undefined" || window.matchMedia("(pointer: coarse)").matches || document.fullscreenElement) return false;
+  const { outerWidth, outerHeight, innerWidth, innerHeight } = window;
+  if (!innerWidth || !innerHeight || !outerWidth || !outerHeight) return false;
+  const ratio = outerWidth / innerWidth;
+  const extra = outerHeight - innerHeight * ratio;
+  return extra < -120 || extra > 260;
+}
 const fmt = (s: number) => {
   const t = Math.max(0, Math.floor(s));
   const h = Math.floor(t / 3600);
@@ -75,38 +103,106 @@ export function YouTubeGuarded({ lessonId, title, watermark }: { lessonId: strin
   const [rate, setRate] = useState(1);
   const [spot, setSpot] = useState(0);
 
+  const idRef = useRef<string | null>(null);
+  const resumeAt = useRef(0);
+  const [inspecting, setInspecting] = useState(false);
+
+  /** Crea el reproductor (o lo vuelve a crear donde se quedó). */
+  const mount = useCallback(async () => {
+    const id = idRef.current;
+    if (!id || !hostRef.current) return;
+    const YT = await loadApi();
+    if (!hostRef.current) return;
+    // YouTube reemplaza este elemento por su iframe; se crea fuera de React para no chocar con él.
+    const el = document.createElement("div");
+    hostRef.current.replaceChildren(el);
+    playerRef.current = new YT.Player(el, {
+      host: "https://www.youtube-nocookie.com",
+      videoId: id,
+      width: "100%",
+      height: "100%",
+      playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, modestbranding: 1, origin: window.location.origin, start: Math.floor(resumeAt.current) },
+      events: {
+        onReady: () => {
+          setDuration(playerRef.current?.getDuration() ?? 0);
+          setState("ready");
+        },
+        onStateChange: (e: { data: number }) => setPlaying(e.data === 1),
+      },
+    });
+  }, []);
+
+  /** Quita el iframe de la página: así no aparece en el inspector del navegador. */
+  const unmount = useCallback(() => {
+    const p = playerRef.current;
+    if (p) {
+      try {
+        resumeAt.current = p.getCurrentTime();
+      } catch {}
+      p.destroy();
+    }
+    playerRef.current = null;
+    hostRef.current?.replaceChildren();
+    setPlaying(false);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const id = await lessonYouTubeId(lessonId).catch(() => null);
+      const encoded = await lessonYouTubeId(lessonId).catch(() => null);
       if (cancelled) return;
+      const id = decodeVideoRef(encoded);
       if (!id) return setState("denied");
-      const YT = await loadApi();
-      if (cancelled || !hostRef.current) return;
-      // YouTube reemplaza este elemento por su iframe; se crea fuera de React para no chocar con él.
-      const el = document.createElement("div");
-      hostRef.current.replaceChildren(el);
-      playerRef.current = new YT.Player(el, {
-        host: "https://www.youtube-nocookie.com",
-        videoId: id,
-        width: "100%",
-        height: "100%",
-        playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, modestbranding: 1, origin: window.location.origin },
-        events: {
-          onReady: () => {
-            setDuration(playerRef.current?.getDuration() ?? 0);
-            setState("ready");
-          },
-          onStateChange: (e: { data: number }) => setPlaying(e.data === 1),
-        },
-      });
+      idRef.current = id;
+      if (!devtoolsOpen()) await mount();
+      else setInspecting(true);
     })();
     return () => {
       cancelled = true;
-      playerRef.current?.destroy();
-      playerRef.current = null;
+      unmount();
     };
-  }, [lessonId]);
+  }, [lessonId, mount, unmount]);
+
+  // Si se abren las herramientas de desarrollador, el video se quita y vuelve cuando se cierran.
+  useEffect(() => {
+    const check = setInterval(() => {
+      const open = devtoolsOpen();
+      setInspecting((was) => {
+        if (open && !was) unmount();
+        if (!open && was && idRef.current) void mount();
+        return open;
+      });
+    }, 1000);
+    return () => clearInterval(check);
+  }, [mount, unmount]);
+
+  // Al copiar algo que contenga el ID, se copia alterado y no sirve.
+  useEffect(() => {
+    const onCopy = (e: ClipboardEvent) => {
+      const id = idRef.current;
+      const text = window.getSelection()?.toString() ?? "";
+      if (!id || !e.clipboardData) return;
+      if (text.includes(id) || /youtu/i.test(text)) {
+        e.preventDefault();
+        e.clipboardData.setData("text/plain", text.split(id).join(scramble(id)).replace(/youtu/gi, "y0utu"));
+      }
+    };
+    // Atajos comunes del inspector y de "ver código fuente".
+    const onKey = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (e.key === "F12" || ((e.ctrlKey || e.metaKey) && (k === "u" || k === "s")) || ((e.ctrlKey || e.metaKey) && e.shiftKey && ["i", "j", "c"].includes(k)) || (e.metaKey && e.altKey && ["i", "j", "c", "u"].includes(k))) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("cut", onCopy);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCopy);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, []);
 
   useEffect(() => {
     const tick = setInterval(() => {
@@ -163,7 +259,10 @@ export function YouTubeGuarded({ lessonId, title, watermark }: { lessonId: strin
       <div ref={hostRef} title={title} className="pointer-events-none absolute inset-0 [&>iframe]:h-full [&>iframe]:w-full" />
       {/* Capa que recibe los clics: el alumno no llega a los enlaces de YouTube. */}
       <button type="button" aria-label={playing ? "Pausar" : "Reproducir"} className="absolute inset-0 h-full w-full cursor-pointer bg-transparent" onClick={toggle} onDoubleClick={fullscreen} />
-      {state === "loading" && <span className="absolute inset-0 grid place-items-center text-sm text-white/70">Cargando video…</span>}
+      {inspecting && (
+        <span className="absolute inset-0 grid place-items-center bg-black px-6 text-center text-sm text-white/80">Cierra las herramientas de desarrollador del navegador para seguir viendo el video.</span>
+      )}
+      {state === "loading" && !inspecting && <span className="absolute inset-0 grid place-items-center text-sm text-white/70">Cargando video…</span>}
       {state === "ready" && !playing && (
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center">
           <span className="grid h-16 w-16 place-items-center rounded-full bg-black/60 text-3xl text-white">▶</span>
