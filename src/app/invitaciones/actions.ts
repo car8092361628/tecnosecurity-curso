@@ -17,6 +17,10 @@ export async function acceptInvitation(formData: FormData) {
   const { data, error } = await supabase.rpc("accept_invitation", { p_tenant: String(formData.get("tenant_id") ?? "") });
   revalidatePath("/", "layout");
   const sep = next.includes("?") ? "&" : "?";
-  if (error || !data) redirect(`${next}${sep}invitacion=error`);
+  if (error || !data) {
+    // Sin 04_correo_verificado_y_mfa.sql la función no existe y queda el mensaje general.
+    const { data: verified } = await supabase.rpc("my_email_verified");
+    redirect(`/mi-cuenta?invitacion=${verified === false ? "correo" : "error"}`);
+  }
   redirect(`${next}${sep}invitacion=aceptada`);
 }
