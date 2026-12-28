@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { toEmbedUrl } from "@/lib/video";
+import { bunnyVideoId, signedBunnyEmbed } from "@/lib/bunny";
+import { ProtectedPlayer } from "@/components/protected-player";
 import { KIND_ICON, KIND_LABEL, orderCurriculum, type LessonKind, type SyllabusRow } from "@/lib/curriculum";
 import { LocalTime } from "@/components/local-time";
 import { tenantCourses } from "@/lib/tenant-courses";
@@ -89,7 +91,10 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
     ? await supabase.from("lesson_answers").select("id, question_id, user_id, body, author_name, is_instructor, created_at").in("question_id", questions.map((q) => q.id)).order("created_at").returns<Answer[]>()
     : { data: [] as Answer[] };
   const isDone = done.has(lesson.id);
-  const embed = toEmbedUrl(lesson.video_url);
+  const bunnyId = bunnyVideoId(lesson.video_url);
+  // El acceso ya se comprobó arriba: solo inscritos, quien edita o una vista previa reciben el enlace firmado.
+  const protectedSrc = bunnyId ? signedBunnyEmbed(bunnyId, 2 * 60 * 60) : null;
+  const embed = bunnyId ? null : toEmbedUrl(lesson.video_url);
 
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-[1fr_320px]">
@@ -106,14 +111,19 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
           <div className="card mt-4 border-brand-600/30 bg-brand-50">
             <p className="font-semibold">● Clase en vivo</p>
             {lesson.live_at && <p className="mt-1 text-sm">Fecha: <LocalTime value={lesson.live_at} /></p>}
-            {lesson.video_url && !embed && <a className="btn mt-3" href={lesson.video_url} target="_blank" rel="noreferrer">Entrar a la clase</a>}
+            {lesson.video_url && !embed && !bunnyId && <a className="btn mt-3" href={lesson.video_url} target="_blank" rel="noreferrer">Entrar a la clase</a>}
           </div>
         )}
+        {bunnyId && (protectedSrc ? (
+          <ProtectedPlayer src={protectedSrc} title={lesson.title} watermark={user.email ?? user.id} />
+        ) : (
+          <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">El video protegido no está disponible ahora. Avisa al administrador.</p>
+        ))}
         {embed ? (
           <div className="mt-4 aspect-video overflow-hidden rounded-2xl bg-black">
             <iframe src={embed} title={lesson.title} className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
           </div>
-        ) : lesson.video_url && lesson.kind !== "en_vivo" ? (
+        ) : lesson.video_url && !bunnyId && lesson.kind !== "en_vivo" ? (
           <a className="btn mt-4" href={lesson.video_url} target="_blank" rel="noreferrer">Ver video</a>
         ) : null}
         {fileUrl && isVideoFile(lesson.file_name) && (

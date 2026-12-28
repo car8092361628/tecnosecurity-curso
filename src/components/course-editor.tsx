@@ -5,6 +5,8 @@ import {
 } from "@/lib/course-actions";
 import { CurriculumSorter } from "@/components/curriculum-sorter";
 import { FileUpload } from "@/components/file-upload";
+import { VideoField } from "@/components/video-field";
+import { bunnyUploadsConfigured } from "@/lib/bunny";
 import { LocalDateTimeInput } from "@/components/local-time";
 import { KIND_ICON, KIND_LABEL, orderCurriculum, type LessonKind } from "@/lib/curriculum";
 
@@ -213,7 +215,7 @@ export function CourseEditor({
                     <form action={updateLesson} className="mt-4">
                       <input type="hidden" name="id" value={l.id} />
                       <Hidden course={course} area={area} />
-                      <LessonFields course={course} sections={sections} lesson={l} />
+                      <LessonFields course={course} area={area} sections={sections} lesson={l} />
                       <div className="mt-3 flex justify-end"><button className="btn">Guardar lección</button></div>
                     </form>
                     <form action={deleteLesson} className="mt-2">
@@ -239,7 +241,7 @@ export function CourseEditor({
           <summary className="cursor-pointer font-bold">+ Agregar lección</summary>
           <form action={addLesson} className="mt-4">
             <Hidden course={course} area={area} />
-            <LessonFields course={course} sections={sections} />
+            <LessonFields course={course} area={area} sections={sections} />
             <div className="mt-3 flex justify-end"><button className="btn">Agregar lección</button></div>
           </form>
         </details>
@@ -266,7 +268,7 @@ export function CourseEditor({
 
 const sectionOf = (l: EditorLesson, sections: EditorSection[]) => (l.section_id && sections.some((s) => s.id === l.section_id) ? l.section_id : null);
 
-function LessonFields({ course, sections, lesson }: { course: EditableCourse; sections: EditorSection[]; lesson?: EditorLesson }) {
+function LessonFields({ course, area, sections, lesson }: { course: EditableCourse; area: EditorArea; sections: EditorSection[]; lesson?: EditorLesson }) {
   return (
     <div className="grid gap-3 md:grid-cols-2">
       <div className="md:col-span-2"><label className="label">Título</label><input className="input" name="title" defaultValue={lesson?.title} required maxLength={200} /></div>
@@ -283,7 +285,7 @@ function LessonFields({ course, sections, lesson }: { course: EditableCourse; se
           {[...sections].sort((a, b) => a.position - b.position).map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
         </select>
       </div>
-      <div className="md:col-span-2"><label className="label">Enlace de video o de la clase en vivo (YouTube, Vimeo, Zoom, Meet…)</label><input className="input" name="video_url" defaultValue={lesson?.video_url ?? ""} placeholder="https://www.youtube.com/watch?v=..." /></div>
+      <div className="md:col-span-2"><VideoField courseId={course.id} area={area} defaultValue={lesson?.video_url ?? ""} uploads={bunnyUploadsConfigured()} /></div>
       <div><label className="label">Duración (minutos)</label><input className="input" name="duration_minutes" type="number" min={1} max={1440} defaultValue={lesson?.duration_minutes ?? ""} /></div>
       <div><label className="label">Fecha de la clase en vivo o fecha límite de la tarea (opcional)</label><LocalDateTimeInput name="live_at" value={lesson?.live_at ?? lesson?.due_at ?? null} /></div>
       <div className="md:col-span-2"><label className="label">Contenido, lectura, notas o enunciado de la tarea</label><textarea className="input" name="content" rows={5} defaultValue={lesson?.content ?? ""} /></div>
