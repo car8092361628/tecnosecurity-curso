@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseArea, requireCourseEditor } from "@/lib/auth";
 import { slugify } from "@/lib/slug";
+import { bunnyVideoId } from "@/lib/bunny";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -59,6 +60,13 @@ export async function deleteCourse(formData: FormData) {
   redirect(area === "admin" ? "/admin" : "/instructor");
 }
 
+/** Un enlace http(s) o un video protegido de Bunny ("bunny:<id>"). */
+function cleanVideoUrl(value: string) {
+  if (!value) return null;
+  if (value.startsWith("bunny:")) return bunnyVideoId(value) ? value.toLowerCase() : null;
+  return /^https?:\/\//i.test(value) ? value.slice(0, 2000) : null;
+}
+
 const KINDS = ["video", "texto", "archivo", "en_vivo", "tarea"] as const;
 
 /** Lee y valida los campos de una lección. El archivo debe estar en la carpeta del curso. */
@@ -73,7 +81,7 @@ function lessonValues(formData: FormData, courseId: string) {
     title: str(formData, "title").slice(0, 200) || "Lección sin título",
     kind,
     section_id: str(formData, "section_id") || null,
-    video_url: str(formData, "video_url") || null,
+    video_url: cleanVideoUrl(str(formData, "video_url")),
     content: str(formData, "content").slice(0, 20000),
     duration_minutes: minutes >= 1 && minutes <= 1440 ? minutes : null,
     is_preview: formData.get("is_preview") === "on",
