@@ -54,6 +54,22 @@ export async function signUp(formData: FormData) {
   redirect(next);
 }
 
+/** Entrar o crear la cuenta con Google o Apple. */
+export async function signInWithProvider(formData: FormData) {
+  const provider = formData.get("provider") === "apple" ? "apple" : "google";
+  const role = String(formData.get("role") ?? "alumno");
+  const next = role === "instructor" || role === "empresa" ? `/registro/${role}` : safeNext(formData.get("next"));
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo: `${await currentOrigin()}/auth/confirm?next=${encodeURIComponent(next)}` },
+  });
+  if (error || !data.url) {
+    redirect(`/login?error=${encodeURIComponent("No se pudo iniciar sesión con ese servicio. Prueba con tu correo.")}&next=${encodeURIComponent(next)}`);
+  }
+  redirect(data.url);
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
