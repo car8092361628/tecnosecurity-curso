@@ -44,3 +44,26 @@ body {
 .card {
   @apply rounded-2xl border border-slate-200 bg-white p-6 shadow-sm;
 }
+
+/* Texto con formato (lecciones y descripciones de cursos) */
+.rich-text { color: rgb(51 65 85); line-height: 1.7; overflow-wrap: anywhere; }
+.rich-text > * + * { margin-top: 0.85em; }
+.rich-text h1, .rich-text h2 { font-size: 1.3rem; font-weight: 700; color: rgb(15 23 42); margin-top: 1.4em; }
+.rich-text h3, .rich-text h4 { font-size: 1.1rem; font-weight: 700; color: rgb(15 23 42); margin-top: 1.2em; }
+.rich-text > :first-child { margin-top: 0; }
+.rich-text strong { color: rgb(15 23 42); }
+.rich-text a { color: var(--color-brand-700, #035391); text-decoration: underline; }
+.rich-text ul { list-style: disc; padding-left: 1.4em; }
+.rich-text ol { list-style: decimal; padding-left: 1.4em; }
+.rich-text li + li { margin-top: 0.3em; }
+.rich-text li > input[type="checkbox"] { margin-right: 0.45em; }
+.rich-text ul.contains-task-list { list-style: none; padding-left: 0.2em; }
+.rich-text blockquote { border-left: 4px solid var(--color-brand-500, #0466b1); background: rgb(248 250 252); padding: 0.6em 1em; border-radius: 0 0.5rem 0.5rem 0; }
+.rich-text code { background: rgb(241 245 249); padding: 0.1em 0.35em; border-radius: 0.3rem; font-size: 0.9em; }
+.rich-text pre { background: rgb(15 23 42); color: rgb(226 232 240); padding: 0.9em 1em; border-radius: 0.6rem; overflow-x: auto; }
+.rich-text pre code { background: transparent; padding: 0; color: inherit; }
+.rich-text img { max-width: 100%; height: auto; border-radius: 0.6rem; }
+.rich-text hr { border-color: rgb(226 232 240); }
+.rich-text table { width: 100%; border-collapse: collapse; font-size: 0.95em; display: block; overflow-x: auto; }
+.rich-text th, .rich-text td { border: 1px solid rgb(226 232 240); padding: 0.45em 0.7em; text-align: left; }
+.rich-text th { background: rgb(248 250 252); font-weight: 600; }

@@ -8,6 +8,7 @@ import { FileUpload } from "@/components/file-upload";
 import { VideoField } from "@/components/video-field";
 import { bunnyUploadsConfigured } from "@/lib/bunny";
 import { LocalDateTimeInput } from "@/components/local-time";
+import { RichTextEditor } from "@/components/rich-text-editor";
 import { KIND_ICON, KIND_LABEL, orderCurriculum, type LessonKind } from "@/lib/curriculum";
 
 export type EditableCourse = {
@@ -137,7 +138,7 @@ export function CourseEditor({
         <div><label className="label">Título</label><input className="input" name="title" defaultValue={course.title} required /></div>
         <div><label className="label">Dirección</label><input className="input" name="slug" defaultValue={course.slug} required /></div>
         <div className="md:col-span-2"><label className="label">Resumen corto</label><input className="input" name="summary" defaultValue={course.summary} /></div>
-        <div className="md:col-span-2"><label className="label">Descripción completa</label><textarea className="input" name="description" rows={6} defaultValue={course.description} /></div>
+        <div className="md:col-span-2"><label className="label">Descripción completa</label><RichTextEditor name="description" rows={8} defaultValue={course.description} /></div>
         <div className="md:col-span-2"><label className="label">Imagen (URL)</label><input className="input" name="image_url" defaultValue={course.image_url ?? ""} /></div>
         <div>
           <label className="label">Categoría</label>
@@ -288,7 +289,7 @@ function LessonFields({ course, area, sections, lesson }: { course: EditableCour
       <div className="md:col-span-2"><VideoField courseId={course.id} area={area} defaultValue={lesson?.video_url ?? ""} uploads={bunnyUploadsConfigured()} /></div>
       <div><label className="label">Duración (minutos)</label><input className="input" name="duration_minutes" type="number" min={1} max={1440} defaultValue={lesson?.duration_minutes ?? ""} /></div>
       <div><label className="label">Fecha de la clase en vivo o fecha límite de la tarea (opcional)</label><LocalDateTimeInput name="live_at" value={lesson?.live_at ?? lesson?.due_at ?? null} /></div>
-      <div className="md:col-span-2"><label className="label">Contenido, lectura, notas o enunciado de la tarea</label><textarea className="input" name="content" rows={5} defaultValue={lesson?.content ?? ""} /></div>
+      <div className="md:col-span-2"><label className="label">Contenido, lectura, notas o enunciado de la tarea</label><RichTextEditor name="content" rows={8} defaultValue={lesson?.content ?? ""} placeholder="Escriba el contenido. Use la barra para negritas, subtítulos, listas, enlaces, imágenes o tablas." /></div>
       <div className="md:col-span-2">
         <label className="label">Archivo (video corto, PDF, presentación…)</label>
         <FileUpload courseId={course.id} currentPath={lesson?.file_path ?? null} currentName={lesson?.file_name ?? null} />

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RichText } from "@/components/rich-text";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { toEmbedUrl, youTubeId } from "@/lib/video";
@@ -134,7 +135,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
           <video className="mt-4 aspect-video w-full rounded-2xl bg-black" src={fileUrl} controls controlsList="nodownload" preload="metadata" />
         )}
         {fileUrl && isAudioFile(lesson.file_name) && <audio className="mt-4 w-full" src={fileUrl} controls preload="metadata" />}
-        {lesson.content && <div className="card mt-6 whitespace-pre-line text-slate-700">{lesson.content}</div>}
+        {lesson.content && <div className="card mt-6"><RichText text={lesson.content} /></div>}
         {fileUrl && (
           <a className="card mt-4 flex items-center gap-3 hover:border-brand-600" href={fileUrl} target="_blank" rel="noreferrer" download={lesson.file_name ?? undefined}>
             <span className="text-2xl" aria-hidden="true">⬇</span>
