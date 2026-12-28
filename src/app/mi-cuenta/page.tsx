@@ -63,6 +63,12 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
       {sp.ok === "contrasena" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">{t("Tu contraseña se cambió correctamente.")}</p>}
 
       {sp.invitacion === "error" && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{t("No pudimos aceptar esa invitación. Puede que la empresa la haya retirado.")}</p>}
+      {sp.invitacion === "correo" && (
+        <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          {t("Para aceptar la invitación primero comprueba que este correo es tuyo: pide el enlace para cambiar tu contraseña, ábrelo desde tu correo y vuelve a aceptar.")}{" "}
+          <Link className="font-semibold underline" href="/recuperar">{t("Pedir el enlace")}</Link>
+        </p>
+      )}
       {invitations.length > 0 && (
         <section className="card mt-6">
           <h2 className="text-lg font-semibold">{t("Invitaciones de empresas")}</h2>

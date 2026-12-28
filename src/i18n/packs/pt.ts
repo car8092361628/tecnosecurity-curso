@@ -267,6 +267,8 @@ export const pt: Record<MessageKey, string> = {
   "Hola, {name}": "Olá, {name}",
   "Tu contraseña se cambió correctamente.": "Sua senha foi alterada.",
   "No pudimos aceptar esa invitación. Puede que la empresa la haya retirado.": "Não foi possível aceitar esse convite. Talvez a empresa o tenha cancelado.",
+  "Para aceptar la invitación primero comprueba que este correo es tuyo: pide el enlace para cambiar tu contraseña, ábrelo desde tu correo y vuelve a aceptar.": "Para aceitar o convite, primeiro comprove que este e-mail é seu: peça o link para mudar sua senha, abra-o no seu e-mail e aceite novamente.",
+  "Pedir el enlace": "Pedir o link",
   "Invitaciones de empresas": "Convites de empresas",
   "Al aceptar, la empresa verá tu nombre, tu correo y tu avance en sus cursos.": "Ao aceitar, a empresa verá seu nome, seu e-mail e seu progresso nos cursos dela.",
   "Aceptar e ir a su sitio": "Aceitar e ir para o site",

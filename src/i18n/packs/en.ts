@@ -265,6 +265,8 @@ export const en = {
   "Hola, {name}": "Hi, {name}",
   "Tu contraseña se cambió correctamente.": "Your password was changed.",
   "No pudimos aceptar esa invitación. Puede que la empresa la haya retirado.": "We couldn't accept that invitation. The company may have withdrawn it.",
+  "Para aceptar la invitación primero comprueba que este correo es tuyo: pide el enlace para cambiar tu contraseña, ábrelo desde tu correo y vuelve a aceptar.": "To accept the invitation, first prove this email is yours: request the link to change your password, open it from your inbox and accept again.",
+  "Pedir el enlace": "Request the link",
   "Invitaciones de empresas": "Company invitations",
   "Al aceptar, la empresa verá tu nombre, tu correo y tu avance en sus cursos.": "If you accept, the company will see your name, your email and your progress in its courses.",
   "Aceptar e ir a su sitio": "Accept and go to its site",

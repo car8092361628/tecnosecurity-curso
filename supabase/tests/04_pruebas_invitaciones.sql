@@ -1,6 +1,8 @@
 -- SOLO base de pruebas desechable con el esquema completo y 03_invitaciones_y_permisos.sql aplicado.
 -- Empresas solo por invitación, funciones privilegiadas y archivos. Todo queda dentro de ROLLBACK.
 BEGIN;
+-- Sesiones con segundo factor (04_correo_verificado_y_mfa.sql lo exige para gestionar).
+SELECT set_config('request.jwt.claims','{"aal":"aal2"}',true);
 
 -- Permisos de funciones para visitantes sin sesión (anon).
 DO $test$
@@ -34,9 +36,9 @@ $test$;
 INSERT INTO public.tenants(id,slug,name,open_signup) VALUES
  ('ac100000-0000-0000-0000-000000000001','inv-abierta','Academia abierta',true),
  ('ac100000-0000-0000-0000-000000000002','inv-cerrada','Empresa cerrada',false);
-INSERT INTO auth.users(id,email) VALUES
- ('ac200000-0000-0000-0000-000000000001','inv-admin@example.invalid'),
- ('ac200000-0000-0000-0000-000000000002','inv-alumno@example.invalid');
+INSERT INTO auth.users(id,email,confirmation_sent_at,email_confirmed_at) VALUES
+ ('ac200000-0000-0000-0000-000000000001','inv-admin@example.invalid',now(),now()),
+ ('ac200000-0000-0000-0000-000000000002','inv-alumno@example.invalid',now(),now());
 INSERT INTO public.memberships(user_id,tenant_id,role) VALUES
  ('ac200000-0000-0000-0000-000000000001','ac100000-0000-0000-0000-000000000002','admin');
 INSERT INTO public.courses(id,tenant_id,slug,title,published) VALUES
@@ -125,15 +127,15 @@ END
 $test$;
 RESET ROLE;
 
--- Cuentas nuevas desde el sitio de la empresa cerrada: solo entra quien fue invitado.
+-- Cuentas nuevas desde el sitio de la empresa cerrada: nadie entra al crearla (tampoco el invitado: antes confirma su correo).
 INSERT INTO public.invitations(tenant_id,email) VALUES ('ac100000-0000-0000-0000-000000000002','inv-nuevo@example.invalid');
 INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
  ('ac200000-0000-0000-0000-000000000003','inv-nuevo@example.invalid','{"tenant_id":"ac100000-0000-0000-0000-000000000002"}'),
  ('ac200000-0000-0000-0000-000000000004','inv-extrano@example.invalid','{"tenant_id":"ac100000-0000-0000-0000-000000000002"}');
 DO $test$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public.memberships WHERE user_id = 'ac200000-0000-0000-0000-000000000003') THEN
-    RAISE EXCEPTION 'FAIL: el invitado no entró al crear su cuenta';
+  IF EXISTS (SELECT 1 FROM public.memberships WHERE user_id = 'ac200000-0000-0000-0000-000000000003') THEN
+    RAISE EXCEPTION 'FAIL: el invitado entró sin confirmar su correo';
   END IF;
   IF EXISTS (SELECT 1 FROM public.memberships WHERE user_id = 'ac200000-0000-0000-0000-000000000004') THEN
     RAISE EXCEPTION 'FAIL: un desconocido entró a la empresa cerrada al crear su cuenta';

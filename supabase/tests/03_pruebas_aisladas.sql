@@ -1,6 +1,8 @@
 -- SOLO base de pruebas desechable con el esquema completo y fases 1A/1B aplicadas.
 -- Prueba roles reales (no usa datos de clientes). Todo queda dentro de ROLLBACK.
 BEGIN;
+-- Sesiones con segundo factor (04_correo_verificado_y_mfa.sql lo exige para gestionar).
+SELECT set_config('request.jwt.claims','{"aal":"aal2"}',true);
 
 DO $test$
 DECLARE r record;
