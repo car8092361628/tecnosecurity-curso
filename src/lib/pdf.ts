@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb, type RGB } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type RGB } from "pdf-lib";
 import QRCode from "qrcode";
 import { MODALITY_LABEL, formatDate, verifyUrl } from "@/lib/certificates";
 import { LOGO_JPEG_BASE64 } from "@/lib/logo-data";
@@ -36,6 +36,20 @@ async function loadLogo(pdf: PDFDocument, tenant: Pick<Tenant, "logo_url">, orig
   return null;
 }
 
+function wrap(text: string, font: PDFFont, size: number, maxWidth: number) {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && font.widthOfTextAtSize(next, size) > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
 export async function renderCertificatePdf(
   cert: CertificateData,
   tenant: Pick<Tenant, "name" | "logo_url" | "color_from" | "color_to">,
@@ -45,59 +59,134 @@ export async function renderCertificatePdf(
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Certificado ${cert.code}`);
   pdf.setAuthor(tenant.name);
+  pdf.setSubject(`${cert.course_title} - ${cert.first_name} ${cert.last_name}`);
   const page = pdf.addPage([842, 595]); // A4 horizontal
   const { width, height } = page.getSize();
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const serif = await pdf.embedFont(StandardFonts.TimesRoman);
+  const serifItalic = await pdf.embedFont(StandardFonts.TimesRomanItalic);
+  const serifBoldItalic = await pdf.embedFont(StandardFonts.TimesRomanBoldItalic);
   const ink = rgb(0.059, 0.165, 0.267);
   const blue = hexToRgb(tenant.color_from, rgb(0.016, 0.4, 0.694));
   const green = hexToRgb(tenant.color_to, rgb(0.004, 0.604, 0.251));
-  const teal = rgb((blue.red + green.red) / 2, (blue.green + green.green) / 2, (blue.blue + green.blue) / 2);
-  const brand = blue;
-  const gray = rgb(0.4, 0.45, 0.5);
+  const gray = rgb(0.38, 0.43, 0.49);
+  const light = rgb(0.85, 0.88, 0.91);
+  const mixColor = (a: RGB, b: RGB, u: number) =>
+    rgb(a.red + (b.red - a.red) * u, a.green + (b.green - a.green) * u, a.blue + (b.blue - a.blue) * u);
+  const tint = (c: RGB, u: number) => mixColor(c, rgb(1, 1, 1), u);
 
-  page.drawRectangle({ x: 0, y: 0, width, height, color: rgb(1, 1, 1) });
-  // Franja superior con degradado azul -> verde (como el logo)
-  const steps = 60;
+  // Fondo con un tono muy suave y marco doble con los colores de la empresa
+  page.drawRectangle({ x: 0, y: 0, width, height, color: tint(blue, 0.965) });
+  page.drawRectangle({ x: 22, y: 22, width: width - 44, height: height - 44, color: rgb(1, 1, 1) });
+  const steps = 80;
   for (let i = 0; i < steps; i++) {
-    const t = i / (steps - 1);
-    const [a, b, u] = t < 0.5 ? [blue, teal, t * 2] : [teal, green, (t - 0.5) * 2];
-    const mix = (k: "red" | "green" | "blue") => (a as RGB)[k] + ((b as RGB)[k] - (a as RGB)[k]) * u;
-    page.drawRectangle({ x: (width / steps) * i, y: height - 12, width: width / steps + 1, height: 12, color: rgb(mix("red"), mix("green"), mix("blue")) });
-    page.drawRectangle({ x: (width / steps) * i, y: 0, width: width / steps + 1, height: 6, color: rgb(mix("red"), mix("green"), mix("blue")) });
+    const c = mixColor(blue, green, i / (steps - 1));
+    const x = 22 + ((width - 44) / steps) * i;
+    page.drawRectangle({ x, y: height - 30, width: (width - 44) / steps + 0.6, height: 8, color: c });
+    page.drawRectangle({ x, y: 22, width: (width - 44) / steps + 0.6, height: 8, color: c });
   }
-  const logo = await loadLogo(pdf, tenant, origin);
-  if (logo) {
-    const scale = Math.min(62 / logo.width, 62 / logo.height);
-    page.drawImage(logo, { x: 50, y: height - 92, width: logo.width * scale, height: logo.height * scale });
+  page.drawRectangle({ x: 22, y: 22, width: width - 44, height: height - 44, borderColor: blue, borderWidth: 1.2 });
+  page.drawRectangle({ x: 38, y: 40, width: width - 76, height: height - 80, borderColor: light, borderWidth: 0.8 });
+  // Esquinas decorativas
+  for (const [cx, cy, sx, sy] of [[38, 40, 1, 1], [width - 38, 40, -1, 1], [38, height - 40, 1, -1], [width - 38, height - 40, -1, -1]]) {
+    page.drawLine({ start: { x: cx, y: cy }, end: { x: cx + 34 * sx, y: cy }, thickness: 2.4, color: green });
+    page.drawLine({ start: { x: cx, y: cy }, end: { x: cx, y: cy + 34 * sy }, thickness: 2.4, color: green });
   }
-  const nameSize = Math.min(26, (width - 250) / Math.max(1, bold.widthOfTextAtSize(tenant.name, 1)));
-  page.drawText(tenant.name, { x: logo ? 124 : 50, y: height - 70, size: nameSize, font: bold, color: blue });
 
-  const center = (text: string, y: number, size: number, font = regular, color = ink) => {
+  const center = (text: string, y: number, size: number, font: PDFFont = regular, color: RGB = ink, cx = width / 2) => {
     const w = font.widthOfTextAtSize(text, size);
-    page.drawText(text, { x: (width - w) / 2, y, size, font, color });
+    page.drawText(text, { x: cx - w / 2, y, size, font, color });
+  };
+  // Texto con letras espaciadas (para el título)
+  const spaced = (text: string, y: number, size: number, font: PDFFont, color: RGB, gap: number) => {
+    const chars = [...text];
+    const total = chars.reduce((sum, ch) => sum + font.widthOfTextAtSize(ch, size), 0) + gap * (chars.length - 1);
+    let x = (width - total) / 2;
+    for (const ch of chars) {
+      page.drawText(ch, { x, y, size, font, color });
+      x += font.widthOfTextAtSize(ch, size) + gap;
+    }
   };
 
-  center("CERTIFICADO DE APROBACIÓN", height - 160, 16, bold, brand);
-  center("Se certifica que", height - 205, 14, regular, gray);
-  center(`${cert.first_name} ${cert.last_name}`.toUpperCase(), height - 250, 30, bold);
-  center("aprobó el curso", height - 290, 14, regular, gray);
-  center(cert.course_title, height - 330, 22, bold);
+  // Encabezado: logo y nombre de la empresa, centrados
+  const logo = await loadLogo(pdf, tenant, origin);
+  let top = height - 62;
+  if (logo) {
+    const scale = Math.min(150 / logo.width, 54 / logo.height);
+    const w = logo.width * scale;
+    const h = logo.height * scale;
+    page.drawImage(logo, { x: (width - w) / 2, y: top - h, width: w, height: h });
+    top -= h + 18;
+  }
+  const nameSize = Math.min(15, (width - 200) / Math.max(1, bold.widthOfTextAtSize(tenant.name.toUpperCase(), 1)));
+  spaced(tenant.name.toUpperCase(), top - 4, nameSize, bold, blue, 1.6);
+  top -= 52;
+
+  spaced("CERTIFICADO", top, 34, serif, ink, 7);
+  top -= 26;
+  spaced("DE APROBACIÓN", top, 12, bold, green, 4);
+  top -= 40;
+
+  center("Se otorga el presente certificado a", top, 14, serifItalic, gray);
+  top -= 46;
+  const fullName = `${cert.first_name} ${cert.last_name}`.trim();
+  const studentSize = Math.min(40, (width - 220) / Math.max(1, serifBoldItalic.widthOfTextAtSize(fullName, 1)));
+  center(fullName, top, studentSize, serifBoldItalic, ink);
+  top -= 14;
+  page.drawLine({ start: { x: width / 2 - 210, y: top }, end: { x: width / 2 + 210, y: top }, thickness: 0.8, color: light });
+  page.drawCircle({ x: width / 2, y: top, size: 2.4, color: green });
+  top -= 28;
+
+  center("por haber aprobado satisfactoriamente el curso", top, 13, serifItalic, gray);
+  top -= 30;
+  // Dos líneas parejas si el título no cabe en una
+  let titleLines = wrap(cert.course_title, bold, 19, width - 260);
+  if (titleLines.length === 2) {
+    const half = bold.widthOfTextAtSize(cert.course_title, 19) / 2;
+    for (let w = half; w < width - 260; w += 10) {
+      const tryLines = wrap(cert.course_title, bold, 19, w);
+      if (tryLines.length === 2) { titleLines = tryLines; break; }
+    }
+  }
+  titleLines = titleLines.slice(0, 2);
+  for (const line of titleLines) {
+    center(line, top, 19, bold, blue);
+    top -= 24;
+  }
   const details = [
-    `Modalidad: ${MODALITY_LABEL[cert.modality] ?? cert.modality}`,
-    cert.hours ? `Intensidad: ${cert.hours} horas` : null,
+    `Modalidad ${(MODALITY_LABEL[cert.modality] ?? cert.modality).toLowerCase()}`,
+    cert.hours ? `${cert.hours} horas académicas` : null,
+    `Emitido el ${formatDate(cert.issued_at)}`,
   ].filter(Boolean).join("   ·   ");
-  center(details, height - 365, 12, regular, gray);
+  center(details, top - 2, 11, regular, gray);
 
-  page.drawText(`Emitido: ${formatDate(cert.issued_at)}`, { x: 50, y: 95, size: 11, font: regular, color: ink });
-  page.drawText(`Vigente hasta: ${formatDate(cert.expires_at)}`, { x: 50, y: 77, size: 11, font: regular, color: ink });
-  page.drawText(`Código: ${cert.code}`, { x: 50, y: 59, size: 11, font: bold, color: ink });
-  page.drawText(`Verifica su autenticidad en ${link}`, { x: 50, y: 38, size: 9, font: regular, color: gray });
+  // Pie: firma, sello y QR
+  const baseY = 84;
+  const signX = 200;
+  page.drawLine({ start: { x: signX - 95, y: baseY + 40 }, end: { x: signX + 95, y: baseY + 40 }, thickness: 0.8, color: ink });
+  center("Dirección académica", baseY + 24, 11, bold, ink, signX);
+  center(tenant.name, baseY + 10, 10, regular, gray, signX);
 
-  const qrPng = await QRCode.toBuffer(link, { margin: 1, width: 300 });
+  // Sello
+  const sx = width / 2;
+  const sy = baseY + 38;
+  page.drawCircle({ x: sx, y: sy, size: 40, color: tint(green, 0.88), borderColor: green, borderWidth: 1.6 });
+  page.drawCircle({ x: sx, y: sy, size: 33, borderColor: green, borderWidth: 0.6 });
+  center("CERTIFICADO", sy + 9, 7.5, bold, green, sx);
+  center("VERIFICABLE", sy - 2, 7.5, bold, green, sx);
+  center(cert.code, sy - 15, 6.5, regular, ink, sx);
+
+  // QR con código
+  const qrPng = await QRCode.toBuffer(link, { margin: 1, width: 300, color: { dark: "#0f2a44", light: "#ffffff" } });
   const qr = await pdf.embedPng(qrPng);
-  page.drawImage(qr, { x: width - 160, y: 30, width: 115, height: 115 });
+  const qrSize = 78;
+  const qrX = width - 200 - qrSize / 2;
+  page.drawImage(qr, { x: qrX, y: baseY + 4, width: qrSize, height: qrSize });
+  center(`Código: ${cert.code}`, baseY - 8, 9.5, bold, ink, width - 200);
+  center(`Vigente hasta el ${formatDate(cert.expires_at)}`, baseY - 21, 8.5, regular, gray, width - 200);
+
+  center(`Verifica la autenticidad de este certificado en ${link}`, 48, 8, regular, gray);
 
   return pdf.save();
 }
