@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { toEmbedUrl } from "@/lib/video";
+import { toEmbedUrl, youTubeId } from "@/lib/video";
+import { YouTubeGuarded } from "@/components/youtube-guarded";
 import { bunnyVideoId, signedBunnyEmbed } from "@/lib/bunny";
 import { ProtectedPlayer } from "@/components/protected-player";
 import { KIND_ICON, KIND_LABEL, orderCurriculum, type LessonKind, type SyllabusRow } from "@/lib/curriculum";
@@ -94,7 +95,9 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
   const bunnyId = bunnyVideoId(lesson.video_url);
   // El acceso ya se comprobó arriba: solo inscritos, quien edita o una vista previa reciben el enlace firmado.
   const protectedSrc = bunnyId ? signedBunnyEmbed(bunnyId, 2 * 60 * 60) : null;
-  const embed = bunnyId ? null : toEmbedUrl(lesson.video_url);
+  // YouTube se muestra con el reproductor "dificultado": el ID se pide aparte y no queda en la página.
+  const isYouTube = !bunnyId && !!youTubeId(lesson.video_url);
+  const embed = bunnyId || isYouTube ? null : toEmbedUrl(lesson.video_url);
 
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-[1fr_320px]">
@@ -111,7 +114,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
           <div className="card mt-4 border-brand-600/30 bg-brand-50">
             <p className="font-semibold">● Clase en vivo</p>
             {lesson.live_at && <p className="mt-1 text-sm">Fecha: <LocalTime value={lesson.live_at} /></p>}
-            {lesson.video_url && !embed && !bunnyId && <a className="btn mt-3" href={lesson.video_url} target="_blank" rel="noreferrer">Entrar a la clase</a>}
+            {lesson.video_url && !embed && !bunnyId && !isYouTube && <a className="btn mt-3" href={lesson.video_url} target="_blank" rel="noreferrer">Entrar a la clase</a>}
           </div>
         )}
         {bunnyId && (protectedSrc ? (
@@ -119,11 +122,12 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
         ) : (
           <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">El video protegido no está disponible ahora. Avisa al administrador.</p>
         ))}
+        {isYouTube && <YouTubeGuarded lessonId={lesson.id} title={lesson.title} watermark={user.email ?? user.id} />}
         {embed ? (
           <div className="mt-4 aspect-video overflow-hidden rounded-2xl bg-black">
             <iframe src={embed} title={lesson.title} className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
           </div>
-        ) : lesson.video_url && !bunnyId && lesson.kind !== "en_vivo" ? (
+        ) : lesson.video_url && !bunnyId && !isYouTube && lesson.kind !== "en_vivo" ? (
           <a className="btn mt-4" href={lesson.video_url} target="_blank" rel="noreferrer">Ver video</a>
         ) : null}
         {fileUrl && isVideoFile(lesson.file_name) && (
