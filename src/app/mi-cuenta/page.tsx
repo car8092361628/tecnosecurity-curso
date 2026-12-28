@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { OnboardingBanner } from "@/components/onboarding-banner";
-import { MODALITY_LABEL, certificateStatus, formatDate, verifyUrl } from "@/lib/certificates";
+import { MODALITY_LABEL, certificateStatus, formatDate } from "@/lib/certificates";
 import { tenantCourses } from "@/lib/tenant-courses";
-import { currentOrigin, siteLink } from "@/lib/tenant";
+import { publicVerifyUrl, siteLink } from "@/lib/tenant";
 import { acceptInvitation } from "@/app/invitaciones/actions";
 
 export const metadata = { title: "Mi cuenta" };
 
-function linkedInUrl(c: { code: string; course_title: string; issued_at: string; expires_at: string }, org: string, origin: string) {
+function linkedInUrl(c: { code: string; course_title: string; issued_at: string; expires_at: string }, org: string, certUrl: string) {
   const issued = new Date(`${c.issued_at}T00:00:00`);
   const expires = new Date(`${c.expires_at}T00:00:00`);
   const params = new URLSearchParams({
@@ -19,7 +19,7 @@ function linkedInUrl(c: { code: string; course_title: string; issued_at: string;
     issueMonth: String(issued.getMonth() + 1),
     expirationYear: String(expires.getFullYear()),
     expirationMonth: String(expires.getMonth() + 1),
-    certUrl: verifyUrl(origin, c.code),
+    certUrl,
     certId: c.code,
   });
   return `https://www.linkedin.com/profile/add?${params}`;
@@ -28,7 +28,6 @@ function linkedInUrl(c: { code: string; course_title: string; issued_at: string;
 export default async function AccountPage({ searchParams }: PageProps<"/mi-cuenta">) {
   const sp = await searchParams;
   const { supabase, user, profile, tenant } = await requireUser("/mi-cuenta");
-  const origin = await currentOrigin();
 
   const { ids } = await tenantCourses(supabase, tenant.id);
   const offered = new Set(ids);
@@ -50,6 +49,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
     .select("code, course_title, modality, issued_at, expires_at, revoked, last_name")
     .eq("user_id", user.id)
     .order("issued_at", { ascending: false });
+  const verifyLinks = new Map(
+    await Promise.all((certificates ?? []).map(async (c) => [c.code, await publicVerifyUrl(tenant, c.code)] as const)),
+  );
   const { data: invitationRows } = await supabase.rpc("my_invitations");
   const invitations = (invitationRows ?? []) as { tenant_id: string; tenant_slug: string; tenant_name: string }[];
 
@@ -117,7 +119,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <a className="btn" href={`/api/certificados/${c.code}/pdf?apellido=${encodeURIComponent(c.last_name)}`}>PDF</a>
-                  <a className="btn-secondary" href={linkedInUrl(c, tenant.name, origin)} target="_blank" rel="noreferrer">Agregar a LinkedIn</a>
+                  <a className="btn-secondary" href={linkedInUrl(c, tenant.name, verifyLinks.get(c.code) ?? "")} target="_blank" rel="noreferrer">Agregar a LinkedIn</a>
                   <Link className="btn-secondary" href={`/verificar/${c.code}`}>Ver verificación</Link>
                 </div>
               </li>

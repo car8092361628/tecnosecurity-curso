@@ -109,3 +109,29 @@ export const getTenant = cache(async (): Promise<Tenant> => {
 export function siteLink(slug: string, next = "/") {
   return `/e/${slug}${next === "/" ? "" : `?next=${encodeURIComponent(next)}`}`;
 }
+
+/**
+ * Enlace público de verificación de un certificado (QR del PDF, LinkedIn).
+ * Si la empresa se abrió con su dominio propio o su subdominio, basta /verificar/CODIGO.
+ * Si no (empresa sin dominio, vista con /e/<slug>), el enlace pasa por /e/<slug> para que
+ * quien lo abra sin la cookie del sitio llegue a la empresa correcta.
+ */
+export async function publicVerifyUrl(tenant: Pick<Tenant, "id" | "slug">, code: string) {
+  const origin = await currentOrigin();
+  const path = `/verificar/${encodeURIComponent(code)}`;
+  if (tenant.slug === DEFAULT_TENANT_SLUG) return `${origin}${path}`;
+  const host = await currentHost();
+  const root = process.env.ROOT_DOMAIN?.toLowerCase();
+  if (host && root && host === `${tenant.slug}.${root}`) return `${origin}${path}`;
+  if (host) {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("tenant_domains")
+      .select("tenant_id")
+      .eq("domain", host)
+      .eq("tenant_id", tenant.id)
+      .maybeSingle();
+    if (data) return `${origin}${path}`;
+  }
+  return `${origin}${siteLink(tenant.slug, path)}`;
+}
