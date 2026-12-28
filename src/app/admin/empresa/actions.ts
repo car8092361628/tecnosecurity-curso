@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireSuperAdmin } from "@/lib/auth";
+import { currentOrigin } from "@/lib/tenant";
+import { HOSTNAME, addRedirectUrl, addVercelDomain, cleanDomain, removeRedirectUrl, removeVercelDomain } from "@/lib/domains";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -68,29 +70,49 @@ export async function createTenant(formData: FormData) {
   const { supabase } = await requireSuperAdmin();
   const slug = str(formData, "slug").toLowerCase();
   if (!/^[a-z0-9-]+$/.test(slug)) back("/admin/empresas", { error: "La dirección interna solo puede tener letras minúsculas, números y guiones." });
+  const domain = cleanDomain(str(formData, "domain"));
+  if (domain && !HOSTNAME.test(domain)) back("/admin/empresas", { error: "Escribe un dominio válido, por ejemplo cursos.empresa.com." });
   const { error } = await supabase.rpc("create_tenant", {
     p_name: str(formData, "name"),
     p_slug: slug,
-    p_domain: str(formData, "domain").toLowerCase(),
+    p_domain: domain,
     p_admin_email: str(formData, "admin_email"),
   });
   if (error) back("/admin/empresas", { error: error.code === "23505" ? "Ya existe una empresa con esa dirección o dominio." : error.message });
+  const problem = domain ? await connectDomain(domain) : null;
   revalidatePath("/admin/empresas");
-  back("/admin/empresas", { ok: slug });
+  back("/admin/empresas", problem ? { ok: slug, error: problem } : { ok: slug });
 }
 
 export async function addDomain(formData: FormData) {
   const { supabase } = await requireSuperAdmin();
-  const domain = str(formData, "domain").toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const domain = cleanDomain(str(formData, "domain"));
+  if (!HOSTNAME.test(domain)) back("/admin/empresas", { error: "Escribe un dominio válido, por ejemplo cursos.empresa.com." });
   const { error } = await supabase.from("tenant_domains").insert({ domain, tenant_id: str(formData, "tenant_id") });
   if (error) back("/admin/empresas", { error: error.code === "23505" ? "Ese dominio ya está asignado." : error.message });
+  const problem = await connectDomain(domain);
   revalidatePath("/admin/empresas");
+  if (problem) back("/admin/empresas", { error: problem });
 }
 
 export async function removeDomain(formData: FormData) {
   const { supabase } = await requireSuperAdmin();
-  await supabase.from("tenant_domains").delete().eq("domain", str(formData, "domain"));
+  const domain = str(formData, "domain");
+  await supabase.from("tenant_domains").delete().eq("domain", domain);
+  // Nunca desconectar el dominio de la plataforma principal ni el que se está usando ahora.
+  const here = new URL(await currentOrigin()).hostname;
+  const site = process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL).hostname : "";
+  const root = process.env.ROOT_DOMAIN ?? "";
+  const bare = (h: string) => h.replace(/^www\./, "");
+  const isPlatform = [here, site, root].filter(Boolean).some((h) => bare(h) === bare(domain)) || domain.endsWith(".vercel.app");
+  if (!isPlatform) await Promise.all([removeVercelDomain(domain), removeRedirectUrl(domain)]);
   revalidatePath("/admin/empresas");
+}
+
+/** Conecta el dominio en Vercel y en las Redirect URLs de Supabase. Devuelve un aviso o null. */
+async function connectDomain(domain: string) {
+  const [vercelError, supabaseError] = await Promise.all([addVercelDomain(domain), addRedirectUrl(domain)]);
+  return [vercelError, supabaseError].filter(Boolean).join(" ") || null;
 }
 
 export async function setTenantActive(formData: FormData) {

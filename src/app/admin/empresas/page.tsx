@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { addDomain, createTenant, removeDomain, setTenantActive } from "../empresa/actions";
+import { supabaseAuthConfigured, vercelConfigured, vercelDomainStatus, type DomainStatus } from "@/lib/domains";
 
 export const metadata = { title: "Empresas" };
 
@@ -25,13 +26,28 @@ export default async function TenantsAdmin({ searchParams }: PageProps<"/admin/e
     .order("created_at");
   const tenants = (data ?? []) as unknown as TenantRow[];
   const root = process.env.ROOT_DOMAIN;
+  const autoVercel = vercelConfigured();
+  const autoSupabase = supabaseAuthConfigured();
+  const allDomains = tenants.flatMap((t) => t.tenant_domains.map((d) => d.domain));
+  const statuses = new Map<string, DomainStatus | null>(
+    await Promise.all(allDomains.map(async (d) => [d, await vercelDomainStatus(d)] as const)),
+  );
 
   return (
     <div className="grid gap-8 md:grid-cols-[2fr_1fr]">
       <div>
         <h1 className="text-2xl font-bold">Empresas</h1>
         <p className="mt-1 text-sm text-slate-600">Cada empresa tiene su propio sitio, marca, cursos, alumnos y certificados.</p>
-        {typeof sp.ok === "string" && <p className="mt-3 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Empresa creada. Recuerda agregar su dominio también en Vercel (Settings → Domains).</p>}
+        {typeof sp.ok === "string" && <p className="mt-3 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Empresa creada.</p>}
+        {(!autoVercel || !autoSupabase) && (
+          <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+            <p className="font-semibold">Al agregar un dominio, falta hacer a mano:</p>
+            <ul className="mt-1 list-disc pl-5">
+              {!autoVercel && <li>Agregarlo en Vercel (Settings → Domains). Para hacerlo solo, configura VERCEL_API_TOKEN y VERCEL_PROJECT_ID.</li>}
+              {!autoSupabase && <li>Agregar https://dominio/** en Supabase (Authentication → URL Configuration → Redirect URLs). Para hacerlo solo, configura SUPABASE_ACCESS_TOKEN.</li>}
+            </ul>
+          </div>
+        )}
         {typeof sp.error === "string" && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{sp.error}</p>}
         <ul className="mt-4 space-y-3">
           {tenants.map((t) => (
@@ -45,6 +61,8 @@ export default async function TenantsAdmin({ searchParams }: PageProps<"/admin/e
                     </Link>
                   </p>
                 </div>
+                <div className="flex items-center gap-2">
+                <a href={`/e/${t.slug}?next=/admin/empresa`} className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold hover:bg-slate-50" title="Abrir su sitio con permisos de administrador">Entrar a su sitio</a>
                 <form action={setTenantActive}>
                   <input type="hidden" name="tenant_id" value={t.id} />
                   <input type="hidden" name="active" value={t.active ? "0" : "1"} />
@@ -52,17 +70,46 @@ export default async function TenantsAdmin({ searchParams }: PageProps<"/admin/e
                     {t.active ? "Activa" : "Suspendida"}
                   </button>
                 </form>
+                </div>
               </div>
               <div className="flex flex-wrap gap-2 text-sm">
                 {root && <span className="rounded bg-slate-100 px-2 py-1 font-mono">{t.slug}.{root}</span>}
-                {t.tenant_domains.map((d) => (
-                  <form key={d.domain} action={removeDomain} className="flex items-center gap-1 rounded bg-slate-100 px-2 py-1">
-                    <a className="font-mono hover:underline" href={`https://${d.domain}`} target="_blank" rel="noreferrer">{d.domain}</a>
-                    <input type="hidden" name="domain" value={d.domain} />
-                    <button className="text-red-600" title="Quitar dominio">×</button>
-                  </form>
-                ))}
               </div>
+              {t.tenant_domains.length > 0 && (
+                <ul className="space-y-2 text-sm">
+                  {t.tenant_domains.map((d) => {
+                    const st = statuses.get(d.domain);
+                    const sub = d.domain.split(".")[0];
+                    return (
+                      <li key={d.domain} className="rounded-lg border border-slate-200 p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <a className="font-mono font-semibold hover:underline" href={`https://${d.domain}`} target="_blank" rel="noreferrer">{d.domain}</a>
+                          <div className="flex items-center gap-2">
+                            {st && (st.ready
+                              ? <span className="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-700">Conectado</span>
+                              : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Esperando DNS</span>)}
+                            <form action={removeDomain}>
+                              <input type="hidden" name="domain" value={d.domain} />
+                              <button className="text-xs text-red-600 hover:underline" title="Quitar dominio">Quitar</button>
+                            </form>
+                          </div>
+                        </div>
+                        {st && !st.ready && (
+                          <div className="mt-2 space-y-1 text-xs text-slate-600">
+                            <p>La empresa debe crear en su DNS (si usa Cloudflare, con la nube gris &quot;DNS only&quot;):</p>
+                            <p>Si es un subdominio: <span className="font-mono">CNAME {sub} → {st.cname}</span></p>
+                            <p>Si es el dominio principal: <span className="font-mono">A @ → {st.ipv4}</span></p>
+                            {st.verification.map((v) => (
+                              <p key={v.domain + v.value}>Y para verificarlo: <span className="font-mono break-all">{v.type} {v.domain} → {v.value}</span></p>
+                            ))}
+                            <p>El estado se actualiza al recargar esta página; el certificado se emite solo unos minutos después.</p>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
               <form action={addDomain} className="flex gap-2">
                 <input type="hidden" name="tenant_id" value={t.id} />
                 <input className="input" name="domain" placeholder="cursos.empresa.com" required />
