@@ -54,8 +54,9 @@ export async function renderCertificatePdf(
   cert: CertificateData,
   tenant: Pick<Tenant, "name" | "logo_url" | "color_from" | "color_to">,
   origin: string,
+  verifyLink?: string,
 ) {
-  const link = verifyUrl(origin, cert.code);
+  const link = verifyLink ?? verifyUrl(origin, cert.code);
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Certificado ${cert.code}`);
   pdf.setAuthor(tenant.name);
