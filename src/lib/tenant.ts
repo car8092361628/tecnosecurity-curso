@@ -135,3 +135,24 @@ export async function publicVerifyUrl(tenant: Pick<Tenant, "id" | "slug">, code:
   }
   return `${origin}${siteLink(tenant.slug, path)}`;
 }
+
+export type TenantIdentity = { legal_name: string; id_type: string; id_number: string };
+
+/** Razón social y documento de la empresa (vacío si aún no se cargan o falta el SQL). */
+export async function tenantIdentity(tenantId: string): Promise<TenantIdentity | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("tenants")
+    .select("legal_name, id_type, id_number")
+    .eq("id", tenantId)
+    .maybeSingle<TenantIdentity>();
+  if (error || !data || !data.id_number) return null;
+  return data;
+}
+
+/** "RNC 101234567" o "Razón Social S.R.L. · RNC 101234567". */
+export function identityLabel(id: TenantIdentity | null, withName = false) {
+  if (!id) return "";
+  const doc = `${id.id_type || "ID"} ${id.id_number}`;
+  return withName && id.legal_name ? `${id.legal_name} · ${doc}` : doc;
+}

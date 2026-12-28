@@ -120,3 +120,20 @@ export async function setTenantActive(formData: FormData) {
   await supabase.from("tenants").update({ active: str(formData, "active") === "1" }).eq("id", str(formData, "tenant_id"));
   revalidatePath("/admin/empresas");
 }
+
+const ID_TYPE_VALUES = ["", "RNC", "NIT", "CI", "RUC", "RUT", "CUIT", "RFC", "NIF", "OTRO"];
+
+/** Razón social y documento que salen en los certificados (solo superadministrador). */
+export async function updateTenantIdentity(formData: FormData) {
+  const { supabase } = await requireSuperAdmin();
+  const id_type = str(formData, "id_type").toUpperCase();
+  const id_number = str(formData, "id_number").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
+  const legal_name = str(formData, "legal_name").slice(0, 160);
+  if (!ID_TYPE_VALUES.includes(id_type)) back("/admin/empresas", { error: "Tipo de documento no válido." });
+  const { error } = await supabase
+    .from("tenants")
+    .update({ legal_name, id_type: id_number ? id_type || "OTRO" : "", id_number })
+    .eq("id", str(formData, "tenant_id"));
+  if (error) back("/admin/empresas", { error: "No se pudo guardar la identificación. ¿Ejecutaste supabase/certificado-empresa.sql?" });
+  revalidatePath("/admin/empresas");
+}

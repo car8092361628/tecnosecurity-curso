@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/setup-notice";
-import { getTenant } from "@/lib/tenant";
+import { getTenant, identityLabel, tenantIdentity } from "@/lib/tenant";
 import { MODALITY_LABEL, certificateStatus, formatDate, normalizeCode } from "@/lib/certificates";
 
 export const metadata = { title: "Resultado de verificación", robots: { index: false } };
@@ -33,6 +33,7 @@ export default async function VerifyResult({ params }: PageProps<"/verificar/[co
   }
 
   const status = certificateStatus(cert);
+  const identity = identityLabel(await tenantIdentity(tenant.id), true);
   const style = STATUS_STYLE[status];
   return (
     <div className="mx-auto max-w-xl px-4 py-16">
@@ -48,7 +49,7 @@ export default async function VerifyResult({ params }: PageProps<"/verificar/[co
           {cert.hours ? <div><dt className="text-slate-500">Intensidad</dt><dd className="font-semibold">{cert.hours} horas</dd></div> : null}
         </dl>
       </div>
-      <p className="mt-4 text-center text-xs text-slate-500">Emitido por {tenant.name}. Certificado de educación informal.</p>
+      <p className="mt-4 text-center text-xs text-slate-500">Emitido por {tenant.name}{identity ? ` (${identity})` : ""}. Certificado de educación informal.</p>
     </div>
   );
 }

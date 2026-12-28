@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
-import { addDomain, createTenant, removeDomain, setTenantActive } from "../empresa/actions";
+import { addDomain, createTenant, removeDomain, setTenantActive, updateTenantIdentity } from "../empresa/actions";
 import { supabaseAuthConfigured, vercelConfigured, vercelDomainStatus, type DomainStatus } from "@/lib/domains";
 
 export const metadata = { title: "Empresas" };
@@ -16,6 +16,7 @@ type TenantRow = {
   courses: { count: number }[];
   course_licenses: { count: number }[];
 };
+type IdentityRow = { id: string; legal_name: string; id_type: string; id_number: string };
 
 export default async function TenantsAdmin({ searchParams }: PageProps<"/admin/empresas">) {
   const { supabase } = await requireSuperAdmin();
@@ -25,6 +26,9 @@ export default async function TenantsAdmin({ searchParams }: PageProps<"/admin/e
     .select("id, slug, name, active, created_at, tenant_domains(domain), memberships(count), courses!courses_tenant_id_fkey(count), course_licenses(count)")
     .order("created_at");
   const tenants = (data ?? []) as unknown as TenantRow[];
+  // Aparte, para que la página funcione aunque aún no se haya ejecutado certificado-empresa.sql
+  const { data: idData, error: idError } = await supabase.from("tenants").select("id, legal_name, id_type, id_number");
+  const identities = new Map(((idData ?? []) as IdentityRow[]).map((r) => [r.id, r]));
   const root = process.env.ROOT_DOMAIN;
   const autoVercel = vercelConfigured();
   const autoSupabase = supabaseAuthConfigured();
@@ -109,6 +113,26 @@ export default async function TenantsAdmin({ searchParams }: PageProps<"/admin/e
                     );
                   })}
                 </ul>
+              )}
+              {!idError && (
+                <details className="rounded-lg border border-slate-200 p-3 text-sm">
+                  <summary className="cursor-pointer font-semibold">
+                    Identificación en certificados:{" "}
+                    <span className="font-normal text-slate-600">
+                      {identities.get(t.id)?.id_number ? `${identities.get(t.id)?.id_type} ${identities.get(t.id)?.id_number}` : "sin cargar"}
+                    </span>
+                  </summary>
+                  <form action={updateTenantIdentity} className="mt-3 grid gap-2 sm:grid-cols-[2fr_1fr_1.5fr_auto]">
+                    <input type="hidden" name="tenant_id" value={t.id} />
+                    <input className="input" name="legal_name" placeholder="Razón social" defaultValue={identities.get(t.id)?.legal_name ?? ""} />
+                    <select className="input" name="id_type" defaultValue={identities.get(t.id)?.id_type || "RNC"}>
+                      {["RNC", "NIT", "CI", "RUC", "RUT", "CUIT", "RFC", "NIF", "OTRO"].map((v) => <option key={v} value={v}>{v}</option>)}
+                    </select>
+                    <input className="input" name="id_number" placeholder="Número" defaultValue={identities.get(t.id)?.id_number ?? ""} />
+                    <button className="btn-secondary">Guardar</button>
+                  </form>
+                  <p className="mt-2 text-xs text-slate-500">Sale en el PDF del certificado y en la página de verificación. Al aprobar la solicitud de una empresa se copia sola.</p>
+                </details>
               )}
               <form action={addDomain} className="flex gap-2">
                 <input type="hidden" name="tenant_id" value={t.id} />
