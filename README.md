@@ -185,6 +185,15 @@ Requiere [`supabase/roles-marca.sql`](supabase/roles-marca.sql), después de `ac
 
 Requiere [`supabase/validaciones.sql`](supabase/validaciones.sql), después de `roles-marca.sql`.
 
+## Idiomas (español, inglés, portugués y francés)
+
+- Las páginas del alumno cambian de idioma según el país desde donde se visita (cabecera `x-vercel-ip-country` de Vercel). Si no se conoce el país, se usa el idioma del navegador; si tampoco sirve, español. En países que no están en las listas de `src/i18n/config.ts` se usa inglés.
+- El selector del menú manda sobre el país y se recuerda un año en ese navegador (cookie `ts_idioma`).
+- Los buscadores ven siempre español.
+- No se traducen: el contenido que escriben instructores y empresas (títulos, lecciones, exámenes), el PDF del certificado, los correos, los paneles de administración e instructor, los formularios de registro de empresas e instructores, ni los textos legales.
+- Textos en `src/i18n/packs/`: un archivo por idioma, y otro `.client.ts` para los componentes del navegador. Al agregar un texto, TypeScript avisa si falta en algún idioma.
+- Para agregar un idioma, sigue los pasos escritos al inicio de `src/i18n/config.ts`. No hace falta SQL.
+
 ## Revisión automática
 
 Cada PR pasa por GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): tipos, lint y compilación, y todos los SQL aplicados en orden dos veces sobre un Postgres limpio (con las imitaciones de Supabase de `supabase/tests/`).

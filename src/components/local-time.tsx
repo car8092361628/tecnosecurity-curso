@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
+import { DATE_LOCALE } from "@/i18n/config";
 import { useEffect, useState } from "react";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -29,10 +31,11 @@ export function LocalDateTimeInput({ name, value }: { name: string; value: strin
 
 /** Muestra una fecha en la hora local de quien la ve. */
 export function LocalTime({ value, short = false }: { value: string; short?: boolean }) {
+  const { lang } = useT();
   const [text, setText] = useState("");
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setText(new Date(value).toLocaleString("es", { dateStyle: short ? "medium" : "full", timeStyle: "short" }));
-  }, [value, short]);
+    setText(new Date(value).toLocaleString(DATE_LOCALE[lang], { dateStyle: short ? "medium" : "full", timeStyle: "short" }));
+  }, [value, short, lang]);
   return <time dateTime={value}>{text || new Date(value).toISOString().slice(0, 16).replace("T", " ") + " UTC"}</time>;
 }

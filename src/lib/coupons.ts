@@ -1,3 +1,5 @@
+import type { Lang } from "@/i18n/config";
+import { translate } from "@/i18n/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatPrice } from "@/lib/paypal";
 
@@ -19,8 +21,9 @@ export function normalizeCouponCode(code: unknown) {
   return String(code ?? "").trim().toUpperCase().replace(/\s+/g, "");
 }
 
-export function discountLabel(c: Pick<Coupon, "percent_off" | "amount_off_cents">, currency = "USD") {
-  return c.percent_off ? `${c.percent_off}% de descuento` : `${formatPrice(c.amount_off_cents ?? 0, currency)} de descuento`;
+export function discountLabel(c: Pick<Coupon, "percent_off" | "amount_off_cents">, currency = "USD", lang: Lang = "es") {
+  const amount = c.percent_off ? `${c.percent_off}%` : formatPrice(c.amount_off_cents ?? 0, currency, lang);
+  return translate(lang, "{amount} de descuento", { amount });
 }
 
 export function applyCoupon(priceCents: number, c: Pick<Coupon, "percent_off" | "amount_off_cents">) {

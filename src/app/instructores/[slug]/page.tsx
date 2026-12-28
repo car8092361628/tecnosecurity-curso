@@ -1,3 +1,4 @@
+import { getT } from "@/i18n/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,14 +15,16 @@ export async function generateMetadata({ params }: PageProps<"/instructores/[slu
     .eq("slug", slug)
     .eq("status", "approved")
     .maybeSingle();
-  if (!data) return { title: "Instructor no encontrado" };
-  const description = (data.headline || `Cursos de ${data.display_name}`).slice(0, 160);
+  const { t } = await getT();
+  if (!data) return { title: t("Instructor no encontrado") };
+  const description = (data.headline || t("Cursos de {name}", { name: data.display_name })).slice(0, 160);
   return { title: data.display_name, description, openGraph: { type: "profile", title: data.display_name, description, images: data.photo_url ? [data.photo_url] : undefined } };
 }
 
 export default async function InstructorProfile({ params }: PageProps<"/instructores/[slug]">) {
   const { slug } = await params;
   const { supabase, tenant } = await getCurrentUser();
+  const { lang, t, tr } = await getT();
   const { data: ins } = await supabase
     .from("instructors")
     .select("user_id, display_name, headline, specialty, bio, photo_url, website, status")
@@ -52,29 +55,29 @@ export default async function InstructorProfile({ params }: PageProps<"/instruct
           </div>
         )}
         <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">Instructor</p>
+          <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">{t("Instructor")}</p>
           <h1 className="text-3xl font-extrabold">{ins.display_name}</h1>
           {ins.headline && <p className="mt-1 text-lg text-slate-600">{ins.headline}</p>}
-          {ins.specialty && <p className="mt-2 text-sm text-slate-500">Enseña: {ins.specialty}</p>}
-          {ins.website && <a className="mt-2 inline-block text-sm font-semibold text-brand-700 hover:underline" href={ins.website} target="_blank" rel="noopener noreferrer nofollow">Sitio web</a>}
+          {ins.specialty && <p className="mt-2 text-sm text-slate-500">{t("Enseña: {specialty}", { specialty: ins.specialty })}</p>}
+          {ins.website && <a className="mt-2 inline-block text-sm font-semibold text-brand-700 hover:underline" href={ins.website} target="_blank" rel="noopener noreferrer nofollow">{t("Sitio web")}</a>}
         </div>
       </div>
       <p className="mt-8 whitespace-pre-line text-slate-700">{ins.bio}</p>
       {academic.length > 0 && (
         <section className="mt-10">
-          <h2 className="text-xl font-bold">Formación verificada</h2>
+          <h2 className="text-xl font-bold">{t("Formación verificada")}</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
             {(["degree", "certification", "experience"] as AcademicKind[]).map((k) => {
               const items = academic.filter((r) => r.kind === k);
               if (items.length === 0) return null;
               return (
                 <div key={k}>
-                  <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{KIND_TITLE[k]}</h3>
+                  <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{tr(KIND_TITLE[k])}</h3>
                   <ul className="mt-2 space-y-2">
                     {items.map((r, i) => (
                       <li key={i} className="text-sm">
-                        <p className="font-semibold">{r.title} <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs text-brand-700" title="Documento revisado por la plataforma">✓ Verificado</span></p>
-                        <p className="text-slate-600">{recordSummary(r)}</p>
+                        <p className="font-semibold">{r.title} <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs text-brand-700" title={t("Documento revisado por la plataforma")}>{t("✓ Verificado")}</span></p>
+                        <p className="text-slate-600">{recordSummary(r, lang, tr)}</p>
                       </li>
                     ))}
                   </ul>
@@ -84,7 +87,7 @@ export default async function InstructorProfile({ params }: PageProps<"/instruct
           </div>
         </section>
       )}
-      <h2 className="mt-10 text-xl font-bold">Cursos de {ins.display_name}</h2>
+      <h2 className="mt-10 text-xl font-bold">{t("Cursos de {name}", { name: ins.display_name })}</h2>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {(courses ?? []).map((c) => (
           <Link key={c.id} href={`/cursos/${c.slug}`} className="card hover:border-brand-400">
@@ -92,10 +95,10 @@ export default async function InstructorProfile({ params }: PageProps<"/instruct
             <p className="mt-1 text-sm text-slate-600">{c.summary}</p>
           </Link>
         ))}
-        {!courses?.length && <p className="text-slate-500">Pronto publicará su primer curso.</p>}
+        {!courses?.length && <p className="text-slate-500">{t("Pronto publicará su primer curso.")}</p>}
       </div>
       <p className="mt-10 text-center text-xs text-slate-400">
-        ¿Algo anda mal con este instructor? <Link className="underline hover:text-slate-600" href={`/denunciar?tipo=instructor&id=${ins.user_id}`} rel="nofollow">Denunciar</Link>
+        {t("¿Algo anda mal con este instructor?")} <Link className="underline hover:text-slate-600" href={`/denunciar?tipo=instructor&id=${ins.user_id}`} rel="nofollow">{t("Denunciar")}</Link>
       </p>
     </div>
   );

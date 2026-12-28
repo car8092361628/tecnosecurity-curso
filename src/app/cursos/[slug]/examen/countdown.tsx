@@ -1,9 +1,11 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useEffect, useRef, useState } from "react";
 
 /** Muestra el tiempo restante y entrega el examen automáticamente cuando llega a cero. */
 export function Countdown({ deadline, formId }: { deadline: string; formId: string }) {
+  const { t } = useT();
   const end = new Date(deadline).getTime();
   const [left, setLeft] = useState(() => Math.max(0, end - Date.now()));
   const sent = useRef(false);
@@ -31,7 +33,7 @@ export function Countdown({ deadline, formId }: { deadline: string; formId: stri
       aria-live={urgent ? "assertive" : "off"}
       className={`sticky top-2 z-10 ml-auto w-fit rounded-full px-4 py-2 text-sm font-bold shadow ${urgent ? "bg-red-600 text-white" : "bg-white text-slate-800"}`}
     >
-      Tiempo restante: {min}:{sec}
+      {t("Tiempo restante: {time}", { time: `${min}:${sec}` })}
     </div>
   );
 }

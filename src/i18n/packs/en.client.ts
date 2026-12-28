@@ -1,0 +1,47 @@
+/** Inglés: textos de los componentes del navegador. La clave es el texto en español; los {datos} se completan al mostrarlo. */
+export const en = {
+  "Idioma": "Language",
+  "Menú": "Menu",
+  "Algo salió mal": "Something went wrong",
+  "Ya quedó registrado para revisarlo. Puedes intentarlo otra vez.": "We have logged it for review. You can try again.",
+  "Intentar de nuevo": "Try again",
+  "Tiempo restante: {time}": "Time left: {time}",
+  // Compra
+  "No se pudo revisar el cupón.": "We couldn't check the coupon.",
+  "No se pudo canjear el cupón.": "We couldn't redeem the coupon.",
+  "Cupón {code}: {label}": "Coupon {code}: {label}",
+  "Quitar": "Remove",
+  "Código del cupón": "Coupon code",
+  "Aplicar": "Apply",
+  "¿Tienes un cupón de descuento?": "Do you have a discount coupon?",
+  "Inscribiendo…": "Enrolling…",
+  "Inscribirme gratis con el cupón": "Enroll for free with the coupon",
+  "Las compras se habilitarán muy pronto.": "Purchases will be available very soon.",
+  "No se pudo iniciar el pago.": "We couldn't start the payment.",
+  "No se pudo confirmar el pago.": "We couldn't confirm the payment.",
+  "Cancelaste el pago. No se te cobró nada.": "You cancelled the payment. You were not charged.",
+  "Hubo un problema con PayPal. Intenta de nuevo.": "There was a problem with PayPal. Please try again.",
+  "No se pudo cargar PayPal. Revisa tu conexión o desactiva el bloqueador de anuncios.": "PayPal couldn't load. Check your connection or turn off your ad blocker.",
+  "Confirmando tu pago…": "Confirming your payment…",
+  "Paga con tu cuenta PayPal o con tarjeta de débito o crédito, sin crear cuenta.": "Pay with your PayPal account or with a debit or credit card, no account needed.",
+  // Subir archivos
+  "El archivo pesa más de 50 MB. Para videos largos usa un enlace de YouTube o Vimeo.": "The file is larger than 50 MB. For long videos use a YouTube or Vimeo link.",
+  "Ese tipo de archivo no está permitido.": "That file type is not allowed.",
+  "No se pudo subir el archivo. Intenta de nuevo.": "We couldn't upload the file. Please try again.",
+  "Subiendo…": "Uploading…",
+  "Cambiar archivo": "Change file",
+  "Subir archivo": "Upload file",
+  // Reproductor
+  "No se pudo cargar el video de esta lección.": "We couldn't load this lesson's video.",
+  "Cierra las herramientas de desarrollador del navegador para seguir viendo el video.": "Close your browser's developer tools to keep watching the video.",
+  "Cargando video…": "Loading video…",
+  "Pausar": "Pause",
+  "Reproducir": "Play",
+  "Avance del video": "Video progress",
+  "Velocidad": "Speed",
+  "Activar sonido": "Unmute",
+  "Silenciar": "Mute",
+  "Pantalla completa": "Full screen",
+};
+
+export type ClientKey = keyof typeof en;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useState } from "react";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 
@@ -25,6 +26,7 @@ export function FileUpload({
   folder?: string;
   hint?: string;
 }) {
+  const { t } = useT();
   const [path, setPath] = useState(currentPath ?? "");
   const [name, setName] = useState(currentName ?? "");
   const [status, setStatus] = useState<"idle" | "uploading" | "error">("idle");
@@ -36,7 +38,7 @@ export function FileUpload({
     if (!file) return;
     if (file.size > MAX_BYTES) {
       setStatus("error");
-      setError("El archivo pesa más de 50 MB. Para videos largos usa un enlace de YouTube o Vimeo.");
+      setError(t("El archivo pesa más de 50 MB. Para videos largos usa un enlace de YouTube o Vimeo."));
       return;
     }
     setStatus("uploading");
@@ -46,7 +48,7 @@ export function FileUpload({
     const { error: upErr } = await createBrowserSupabase().storage.from(bucket).upload(newPath, file, { contentType: file.type || undefined });
     if (upErr) {
       setStatus("error");
-      setError(/mime|type/i.test(upErr.message) ? "Ese tipo de archivo no está permitido." : "No se pudo subir el archivo. Intenta de nuevo.");
+      setError(/mime|type/i.test(upErr.message) ? t("Ese tipo de archivo no está permitido.") : t("No se pudo subir el archivo. Intenta de nuevo."));
       return;
     }
     setPath(newPath);
@@ -60,13 +62,13 @@ export function FileUpload({
       <input type="hidden" name="file_name" value={name} />
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="btn-secondary cursor-pointer">
-          {status === "uploading" ? "Subiendo…" : path ? "Cambiar archivo" : "Subir archivo"}
+          {status === "uploading" ? t("Subiendo…") : path ? t("Cambiar archivo") : t("Subir archivo")}
           <input type="file" accept={ACCEPT} className="sr-only" onChange={onChange} disabled={status === "uploading"} />
         </label>
         {path && <span className="text-slate-600">📎 {name}</span>}
         {path && (
           <button type="button" className="text-red-600 hover:underline" onClick={() => { setPath(""); setName(""); }}>
-            Quitar
+            {t("Quitar")}
           </button>
         )}
       </div>

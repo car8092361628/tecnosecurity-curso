@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PayPalCheckout } from "@/components/paypal-checkout";
@@ -8,6 +9,7 @@ type Applied = { code: string; label: string; finalCents: number; finalLabel: st
 
 /** Precio, cupón de descuento y pago. El servidor valida el cupón y calcula el precio final. */
 export function CourseCheckout({ courseId, clientId, priceLabel }: { courseId: string; clientId: string | null; priceLabel: string }) {
+  const { t } = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
@@ -22,7 +24,7 @@ export function CourseCheckout({ courseId, clientId, priceLabel }: { courseId: s
     const res = await fetch("/api/cupones/validar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseId, code }) });
     const data = (await res.json()) as Partial<Applied> & { error?: string };
     setBusy(false);
-    if (!res.ok || !data.code) return setMessage(data.error ?? "No se pudo revisar el cupón.");
+    if (!res.ok || !data.code) return setMessage(data.error ?? t("No se pudo revisar el cupón."));
     setApplied(data as Applied);
   }
 
@@ -38,7 +40,7 @@ export function CourseCheckout({ courseId, clientId, priceLabel }: { courseId: s
       return;
     }
     setBusy(false);
-    setMessage(data.error ?? "No se pudo canjear el cupón.");
+    setMessage(data.error ?? t("No se pudo canjear el cupón."));
   }
 
   return (
@@ -54,8 +56,8 @@ export function CourseCheckout({ courseId, clientId, priceLabel }: { courseId: s
       </p>
       {applied ? (
         <p className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-          <span className="rounded bg-white/95 px-2 py-0.5 font-semibold text-emerald-800">Cupón {applied.code}: {applied.label}</span>
-          <button type="button" className="underline" onClick={() => { setApplied(null); setCode(""); }}>Quitar</button>
+          <span className="rounded bg-white/95 px-2 py-0.5 font-semibold text-emerald-800">{t("Cupón {code}: {label}", { code: applied.code, label: applied.label })}</span>
+          <button type="button" className="underline" onClick={() => { setApplied(null); setCode(""); }}>{t("Quitar")}</button>
         </p>
       ) : open ? (
         <form onSubmit={apply} className="mb-3 flex gap-2">
@@ -63,24 +65,24 @@ export function CourseCheckout({ courseId, clientId, priceLabel }: { courseId: s
             className="input text-slate-900"
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="Código del cupón"
+            placeholder={t("Código del cupón")}
             maxLength={30}
-            aria-label="Código del cupón"
+            aria-label={t("Código del cupón")}
             autoFocus
           />
-          <button className="btn-light whitespace-nowrap" disabled={busy || code.trim().length < 3}>Aplicar</button>
+          <button className="btn-light whitespace-nowrap" disabled={busy || code.trim().length < 3}>{t("Aplicar")}</button>
         </form>
       ) : (
-        <button type="button" className="mb-3 text-sm underline" onClick={() => setOpen(true)}>¿Tienes un cupón de descuento?</button>
+        <button type="button" className="mb-3 text-sm underline" onClick={() => setOpen(true)}>{t("¿Tienes un cupón de descuento?")}</button>
       )}
       {message && <p className="mb-3 rounded bg-white/95 px-3 py-2 text-sm text-red-700">{message}</p>}
 
       {applied?.finalCents === 0 ? (
-        <button type="button" className="btn-light" disabled={busy} onClick={redeem}>{busy ? "Inscribiendo…" : "Inscribirme gratis con el cupón"}</button>
+        <button type="button" className="btn-light" disabled={busy} onClick={redeem}>{busy ? t("Inscribiendo…") : t("Inscribirme gratis con el cupón")}</button>
       ) : clientId ? (
         <PayPalCheckout key={applied?.code ?? "sin-cupon"} courseId={courseId} clientId={clientId} couponCode={applied?.code} />
       ) : (
-        <p className="rounded bg-white/15 px-3 py-2 text-sm">Las compras se habilitarán muy pronto.</p>
+        <p className="rounded bg-white/15 px-3 py-2 text-sm">{t("Las compras se habilitarán muy pronto.")}</p>
       )}
     </div>
   );

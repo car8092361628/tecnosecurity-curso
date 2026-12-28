@@ -1,10 +1,11 @@
+import { getT, pageMetadata } from "@/i18n/server";
 import Link from "next/link";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/setup-notice";
 import { getTenant, identityLabel, tenantIdentity } from "@/lib/tenant";
 import { MODALITY_LABEL, certificateStatus, formatDate, normalizeCode } from "@/lib/certificates";
 
-export const metadata = { title: "Resultado de verificación", robots: { index: false } };
+export const generateMetadata = pageMetadata("Resultado de verificación", { robots: { index: false } });
 
 const STATUS_STYLE = {
   vigente: { box: "border-brand-500 bg-brand-50", text: "text-brand-700", label: "Certificado auténtico y vigente" },
@@ -14,6 +15,7 @@ const STATUS_STYLE = {
 
 export default async function VerifyResult({ params }: PageProps<"/verificar/[code]">) {
   if (!isSupabaseConfigured()) return <SetupNotice />;
+  const { lang, t, tr } = await getT();
   const code = normalizeCode(decodeURIComponent((await params).code));
   const supabase = await createClient();
   const tenant = await getTenant();
@@ -24,9 +26,9 @@ export default async function VerifyResult({ params }: PageProps<"/verificar/[co
     return (
       <div className="mx-auto max-w-xl px-4 py-16">
         <div className="card border-red-300">
-          <h1 className="text-2xl font-bold text-red-700">No encontramos este certificado</h1>
-          <p className="mt-2 text-slate-600">El código <strong>{code}</strong> no existe en nuestros registros. Revisa que esté bien escrito.</p>
-          <Link href="/verificar" className="btn mt-6">Intentar de nuevo</Link>
+          <h1 className="text-2xl font-bold text-red-700">{t("No encontramos este certificado")}</h1>
+          <p className="mt-2 text-slate-600">{t("El código {code} no existe en nuestros registros. Revisa que esté bien escrito.", { code })}</p>
+          <Link href="/verificar" className="btn mt-6">{t("Intentar de nuevo")}</Link>
         </div>
       </div>
     );
@@ -38,18 +40,18 @@ export default async function VerifyResult({ params }: PageProps<"/verificar/[co
   return (
     <div className="mx-auto max-w-xl px-4 py-16">
       <div className={`rounded-2xl border-2 p-6 ${style.box}`}>
-        <p className={`text-sm font-bold uppercase tracking-wide ${style.text}`}>{style.label}</p>
+        <p className={`text-sm font-bold uppercase tracking-wide ${style.text}`}>{t(style.label)}</p>
         <h1 className="mt-3 text-2xl font-bold">{cert.first_name} {cert.last_name}</h1>
         <p className="mt-1 text-lg">{cert.course_title}</p>
         <dl className="mt-6 grid grid-cols-2 gap-4 text-sm">
-          <div><dt className="text-slate-500">Código</dt><dd className="font-semibold">{cert.code}</dd></div>
-          <div><dt className="text-slate-500">Modalidad</dt><dd className="font-semibold">{MODALITY_LABEL[cert.modality] ?? cert.modality}</dd></div>
-          <div><dt className="text-slate-500">Emitido</dt><dd className="font-semibold">{formatDate(cert.issued_at)}</dd></div>
-          <div><dt className="text-slate-500">Vigente hasta</dt><dd className="font-semibold">{formatDate(cert.expires_at)}</dd></div>
-          {cert.hours ? <div><dt className="text-slate-500">Intensidad</dt><dd className="font-semibold">{cert.hours} horas</dd></div> : null}
+          <div><dt className="text-slate-500">{t("Código")}</dt><dd className="font-semibold">{cert.code}</dd></div>
+          <div><dt className="text-slate-500">{t("Modalidad")}</dt><dd className="font-semibold">{tr(MODALITY_LABEL[cert.modality] ?? cert.modality)}</dd></div>
+          <div><dt className="text-slate-500">{t("Emitido")}</dt><dd className="font-semibold">{formatDate(cert.issued_at, lang)}</dd></div>
+          <div><dt className="text-slate-500">{t("Vigente hasta")}</dt><dd className="font-semibold">{formatDate(cert.expires_at, lang)}</dd></div>
+          {cert.hours ? <div><dt className="text-slate-500">{t("Intensidad")}</dt><dd className="font-semibold">{t("{n} horas", { n: cert.hours })}</dd></div> : null}
         </dl>
       </div>
-      <p className="mt-4 text-center text-xs text-slate-500">Emitido por {tenant.name}{identity ? ` (${identity})` : ""}. Certificado de educación informal.</p>
+      <p className="mt-4 text-center text-xs text-slate-500">{t("Emitido por {name}. Certificado de educación informal.", { name: identity ? `${tenant.name} (${identity})` : tenant.name })}</p>
     </div>
   );
 }

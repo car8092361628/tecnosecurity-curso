@@ -1,10 +1,13 @@
+import { getT } from "@/i18n/server";
 import Link from "next/link";
 import { getCurrentUser, getMyInstructor } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { signOut } from "@/app/login/actions";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { MobileMenu } from "@/components/mobile-menu";
 
 export async function Header() {
+  const { t } = await getT();
   const ctx = isSupabaseConfigured() ? await getCurrentUser() : null;
   const instructor = ctx?.user ? await getMyInstructor() : null;
   const tenant = ctx?.tenant;
@@ -13,27 +16,28 @@ export async function Header() {
 
   const links = (
     <>
-      <Link href="/cursos" className="hover:text-brand-600">Cursos</Link>
-      <Link href="/verificar" className="hover:text-brand-600">Verificar</Link>
+      <Link href="/cursos" className="hover:text-brand-600">{t("Cursos")}</Link>
+      <Link href="/verificar" className="hover:text-brand-600">{t("Verificar")}</Link>
       {instructor?.status === "approved" ? (
-        <Link href="/instructor" className="hover:text-brand-600">Instructor</Link>
+        <Link href="/instructor" className="hover:text-brand-600">{t("Instructor")}</Link>
       ) : (
-        <Link href="/ensenar" className="hover:text-brand-600">Enseñar</Link>
+        <Link href="/ensenar" className="hover:text-brand-600">{t("Enseñar")}</Link>
       )}
-      {ctx?.isTenantAdmin && <Link href="/admin" className="hover:text-brand-600">Administrar</Link>}
+      {ctx?.isTenantAdmin && <Link href="/admin" className="hover:text-brand-600">{t("Administrar")}</Link>}
       {ctx?.user ? (
         <>
-          <Link href="/calendario" className="hover:text-brand-600">Calendario</Link>
-          <Link href="/mi-cuenta" className="hover:text-brand-600">Mi cuenta</Link>
+          <Link href="/calendario" className="hover:text-brand-600">{t("Calendario")}</Link>
+          <Link href="/mi-cuenta" className="hover:text-brand-600">{t("Mi cuenta")}</Link>
           <form action={signOut}>
-            <button className="rounded-lg border border-slate-300 px-3 py-1 hover:bg-slate-50">Salir</button>
+            <button className="rounded-lg border border-slate-300 px-3 py-1 hover:bg-slate-50">{t("Salir")}</button>
           </form>
         </>
       ) : (
         <Link href="/login" className="btn py-1">
-          Entrar
+          {t("Entrar")}
         </Link>
       )}
+      <LanguageSwitcher />
     </>
   );
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/i18n/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { currentOrigin, getTenant } from "@/lib/tenant";
@@ -10,24 +11,26 @@ function safeNext(value: FormDataEntryValue | null) {
 }
 
 export async function signIn(formData: FormData) {
+  const { t } = await getT();
   const supabase = await createClient();
   const next = safeNext(formData.get("next"));
   const { error } = await supabase.auth.signInWithPassword({
     email: String(formData.get("email") ?? ""),
     password: String(formData.get("password") ?? ""),
   });
-  if (error) redirect(`/login?error=${encodeURIComponent("Correo o contraseña incorrectos.")}&next=${encodeURIComponent(next)}`);
+  if (error) redirect(`/login?error=${encodeURIComponent(t("Correo o contraseña incorrectos."))}&next=${encodeURIComponent(next)}`);
   redirect(next);
 }
 
 export async function signUp(formData: FormData) {
+  const { t } = await getT();
   const supabase = await createClient();
   const tenant = await getTenant();
   const role = String(formData.get("role") ?? "alumno");
   // Instructor y empresa siguen a su solicitud; el alumno vuelve a donde estaba.
   const companyName = String(formData.get("company_name") ?? "").trim().slice(0, 80);
   if (role === "empresa" && companyName.length < 2) {
-    redirect(`/login?mode=registro&role=empresa&error=${encodeURIComponent("Escribe el nombre de la empresa.")}`);
+    redirect(`/login?mode=registro&role=empresa&error=${encodeURIComponent(t("Escribe el nombre de la empresa."))}`);
   }
   const next = role === "instructor" || role === "empresa" ? `/registro/${role}` : safeNext(formData.get("next"));
   const { data, error } = await supabase.auth.signUp({
@@ -47,8 +50,8 @@ export async function signUp(formData: FormData) {
   if (error) redirect(`/login?mode=registro&role=${encodeURIComponent(role)}&error=${encodeURIComponent(error.message)}`);
   if (!data.session) {
     const info = next.startsWith("/registro/")
-      ? "Revisa tu correo para confirmar la cuenta. Luego entra y completa tu solicitud."
-      : "Revisa tu correo para confirmar la cuenta y luego entra.";
+      ? t("Revisa tu correo para confirmar la cuenta. Luego entra y completa tu solicitud.")
+      : t("Revisa tu correo para confirmar la cuenta y luego entra.");
     redirect(`/login?info=${encodeURIComponent(info)}&next=${encodeURIComponent(next)}`);
   }
   redirect(next);
@@ -56,6 +59,7 @@ export async function signUp(formData: FormData) {
 
 /** Entrar o crear la cuenta con Google o Apple. */
 export async function signInWithProvider(formData: FormData) {
+  const { t } = await getT();
   const provider = formData.get("provider") === "apple" ? "apple" : "google";
   const role = String(formData.get("role") ?? "alumno");
   const next = role === "instructor" || role === "empresa" ? `/registro/${role}` : safeNext(formData.get("next"));
@@ -65,7 +69,7 @@ export async function signInWithProvider(formData: FormData) {
     options: { redirectTo: `${await currentOrigin()}/auth/confirm?next=${encodeURIComponent(next)}` },
   });
   if (error || !data.url) {
-    redirect(`/login?error=${encodeURIComponent("No se pudo iniciar sesión con ese servicio. Prueba con tu correo.")}&next=${encodeURIComponent(next)}`);
+    redirect(`/login?error=${encodeURIComponent(t("No se pudo iniciar sesión con ese servicio. Prueba con tu correo."))}&next=${encodeURIComponent(next)}`);
   }
   redirect(data.url);
 }
@@ -89,12 +93,13 @@ export async function requestPasswordReset(formData: FormData) {
 }
 
 export async function updatePassword(formData: FormData) {
+  const { t } = await getT();
   const supabase = await createClient();
   const password = String(formData.get("password") ?? "");
   const confirm = String(formData.get("confirm") ?? "");
-  if (password.length < 8) redirect(`/nueva-contrasena?error=${encodeURIComponent("La contraseña debe tener al menos 8 caracteres.")}`);
-  if (password !== confirm) redirect(`/nueva-contrasena?error=${encodeURIComponent("Las contraseñas no coinciden.")}`);
+  if (password.length < 8) redirect(`/nueva-contrasena?error=${encodeURIComponent(t("La contraseña debe tener al menos 8 caracteres."))}`);
+  if (password !== confirm) redirect(`/nueva-contrasena?error=${encodeURIComponent(t("Las contraseñas no coinciden."))}`);
   const { error } = await supabase.auth.updateUser({ password });
-  if (error) redirect(`/nueva-contrasena?error=${encodeURIComponent("No se pudo cambiar la contraseña. Pide un enlace nuevo.")}`);
+  if (error) redirect(`/nueva-contrasena?error=${encodeURIComponent(t("No se pudo cambiar la contraseña. Pide un enlace nuevo."))}`);
   redirect(`/mi-cuenta?ok=contrasena`);
 }

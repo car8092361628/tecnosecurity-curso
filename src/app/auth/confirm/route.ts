@@ -1,3 +1,4 @@
+import { getT } from "@/i18n/server";
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
@@ -8,6 +9,7 @@ import { namesFromMetadata } from "@/lib/oauth";
  * y de la vuelta desde Google o Apple.
  */
 export async function GET(request: NextRequest) {
+  const { t } = await getT();
   const url = request.nextUrl;
   const rawNext = url.searchParams.get("next") ?? "/";
   const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
@@ -17,7 +19,7 @@ export async function GET(request: NextRequest) {
 
   // Google o Apple devolvieron un error (por ejemplo, la persona canceló).
   if (url.searchParams.get("error")) {
-    const msg = "No se completó el inicio de sesión. Inténtalo de nuevo o entra con tu correo.";
+    const msg = t("No se completó el inicio de sesión. Inténtalo de nuevo o entra con tu correo.");
     return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(msg)}&next=${encodeURIComponent(next)}`, url.origin));
   }
 
@@ -41,9 +43,9 @@ export async function GET(request: NextRequest) {
 
   if (ok) return NextResponse.redirect(new URL(next, url.origin));
   if (code && next !== "/nueva-contrasena") {
-    const msg = "No se completó el inicio de sesión. Inténtalo de nuevo.";
+    const msg = t("No se completó el inicio de sesión. Inténtalo de nuevo.");
     return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(msg)}&next=${encodeURIComponent(next)}`, url.origin));
   }
-  const msg = "El enlace venció o ya se usó. Pide uno nuevo.";
+  const msg = t("El enlace venció o ya se usó. Pide uno nuevo.");
   return NextResponse.redirect(new URL(`/recuperar?error=${encodeURIComponent(msg)}`, url.origin));
 }

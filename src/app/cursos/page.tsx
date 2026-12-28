@@ -1,3 +1,4 @@
+import { getT, pageMetadata } from "@/i18n/server";
 import Link from "next/link";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/setup-notice";
@@ -6,7 +7,7 @@ import { getTenant } from "@/lib/tenant";
 import { withCatalogData } from "@/lib/catalog";
 import { tenantCourses, withLicensePrice } from "@/lib/tenant-courses";
 
-export const metadata = { title: "Catálogo de cursos" };
+export const generateMetadata = pageMetadata("Catálogo de cursos");
 
 const LEVELS = [
   ["", "Todos los niveles"],
@@ -34,6 +35,7 @@ const SORTS = [
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 export default async function CatalogPage({ searchParams }: PageProps<"/cursos">) {
+  const { t } = await getT();
   if (!isSupabaseConfigured()) return <SetupNotice />;
   const sp = await searchParams;
   const q = one(sp.q).trim().slice(0, 80);
@@ -81,37 +83,37 @@ export default async function CatalogPage({ searchParams }: PageProps<"/cursos">
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
-      <h1 className="text-3xl font-bold">Catálogo de cursos</h1>
+      <h1 className="text-3xl font-bold">{t("Catálogo de cursos")}</h1>
       <form className="mt-6 flex flex-wrap gap-3" action="/cursos">
-        <input className="input min-w-60 flex-1" name="q" defaultValue={q} placeholder="Buscar por tema, por ejemplo: firewall" />
+        <input className="input min-w-60 flex-1" name="q" defaultValue={q} placeholder={t("Buscar por tema, por ejemplo: firewall")} />
         {cat && <input type="hidden" name="categoria" value={cat} />}
         <select className="input w-auto" name="nivel" defaultValue={level}>
-          {LEVELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {LEVELS.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
         </select>
         <select className="input w-auto" name="duracion" defaultValue={duration}>
-          {DURATIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {DURATIONS.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
         </select>
         <select className="input w-auto" name="precio" defaultValue={price}>
-          {PRICES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {PRICES.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
         </select>
         <select className="input w-auto" name="orden" defaultValue={sort}>
-          {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {SORTS.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
         </select>
-        <button className="btn">Buscar</button>
+        <button className="btn">{t("Buscar")}</button>
       </form>
 
       {(categories ?? []).length > 0 && (
         <div className="mt-4 flex flex-wrap gap-2 text-sm">
-          <Link href={link({ categoria: "" })} className={`rounded-full border px-3 py-1 ${!category ? "border-brand-600 bg-brand-50 font-semibold text-brand-700" : "border-slate-200 hover:border-brand-400"}`}>Todas</Link>
+          <Link href={link({ categoria: "" })} className={`rounded-full border px-3 py-1 ${!category ? "border-brand-600 bg-brand-50 font-semibold text-brand-700" : "border-slate-200 hover:border-brand-400"}`}>{t("Todas")}</Link>
           {(categories ?? []).map((c) => (
             <Link key={c.id} href={link({ categoria: c.slug })} className={`rounded-full border px-3 py-1 ${category?.id === c.id ? "border-brand-600 bg-brand-50 font-semibold text-brand-700" : "border-slate-200 hover:border-brand-400"}`}>{c.name}</Link>
           ))}
         </div>
       )}
 
-      <p className="mt-6 text-sm text-slate-500">{courses.length} {courses.length === 1 ? "curso" : "cursos"}</p>
+      <p className="mt-6 text-sm text-slate-500">{t(courses.length === 1 ? "{n} curso" : "{n} cursos", { n: courses.length })}</p>
       {courses.length === 0 ? (
-        <p className="mt-4 text-slate-600">No encontramos cursos con esos filtros. <Link className="text-brand-700 hover:underline" href="/cursos">Ver todos</Link></p>
+        <p className="mt-4 text-slate-600">{t("No encontramos cursos con esos filtros.")} <Link className="text-brand-700 hover:underline" href="/cursos">{t("Ver todos")}</Link></p>
       ) : (
         <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {courses.map((c) => <CourseCard key={c.id} c={c} />)}
