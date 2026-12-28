@@ -5,6 +5,7 @@ export const fr: Record<MessageKey, string> = {
   // Menú y pie de página
   "Cursos": "Cours",
   "Verificar": "Vérifier",
+  "Ayuda": "Aide",
   "Instructor": "Formateur",
   "Enseñar": "Enseigner",
   "Administrar": "Administrer",
