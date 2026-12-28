@@ -46,7 +46,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <Header />
         <main className="flex-1">{children}</main>
         <footer className="border-t border-slate-200 bg-white py-8 text-center text-sm text-slate-500">
-          © {new Date().getFullYear()} {tenant?.name ?? "TecnoSecurity"} · <Link className="hover:underline" href="/verificar">Verificar un certificado</Link> · <Link className="hover:underline" href="/empresas">Para empresas</Link>
+          © {new Date().getFullYear()} {tenant?.name ?? "TecnoSecurity"} · <Link className="hover:underline" href="/verificar">Verificar un certificado</Link> · <Link className="hover:underline" href="/empresas">Para empresas</Link> · <Link className="hover:underline" href="/privacidad">Privacidad</Link> · <Link className="hover:underline" href="/terminos">Términos</Link>
         </footer>
       </body>
     </html>
