@@ -29,6 +29,8 @@ export async function enroll(formData: FormData) {
     .from("enrollments")
     .upsert({ user_id: user.id, course_id: course.id, tenant_id: tenant.id }, { ignoreDuplicates: true });
   if (error) redirect(`/cursos/${slug}?msg=${encodeURIComponent("No pudimos inscribirte. Intenta de nuevo.")}`);
+  const { data: enrolled, error: enrollmentError } = await supabase.rpc("is_enrolled", { p_course: course.id });
+  if (enrollmentError || enrolled !== true) redirect(`/cursos/${slug}?msg=${encodeURIComponent("No encontramos una inscripción vigente. Contacta al administrador.")}`);
   const { data: first } = await supabase.from("lessons").select("id").eq("course_id", course.id).order("position").limit(1).maybeSingle();
   revalidatePath(`/cursos/${slug}`);
   redirect(first ? `/cursos/${slug}/${first.id}` : `/cursos/${slug}?msg=${encodeURIComponent("¡Listo, ya estás inscrito!")}`);

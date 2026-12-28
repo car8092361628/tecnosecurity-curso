@@ -32,16 +32,16 @@ const isAudioFile = (name: string | null) => !!name && /\.mp3$/i.test(name);
 
 export default async function LessonPage({ params, searchParams }: PageProps<"/cursos/[slug]/[lessonId]">) {
   const { slug, lessonId } = await params;
-  const { msg, tarea } = await searchParams;
+  const { msg, tarea, progreso } = await searchParams;
   const { supabase, user, tenant } = await requireUser(`/cursos/${slug}/${lessonId}`);
 
   const { ids } = await tenantCourses(supabase, tenant.id);
   const { data: course } = await supabase.from("courses").select("id, title, published, sequential").in("id", ids).eq("slug", slug).maybeSingle();
   if (!course) notFound();
-  const [{ data: syllabus }, { data: sections }, { data: enrollment }, { data: canEdit }, { data: lesson }] = await Promise.all([
+  const [{ data: syllabus }, { data: sections }, { data: enrollment, error: enrollmentError }, { data: canEdit }, { data: lesson }] = await Promise.all([
     supabase.rpc("course_syllabus", { p_course: course.id }),
     supabase.from("sections").select("id, title, position").eq("course_id", course.id),
-    supabase.from("enrollments").select("course_id").eq("course_id", course.id).eq("user_id", user.id).maybeSingle(),
+    supabase.rpc("is_enrolled", { p_course: course.id }),
     supabase.rpc("can_edit_course", { p_course: course.id }),
     // El contenido solo llega si la base lo permite: inscrito, vista previa o quien edita el curso.
     supabase
@@ -54,15 +54,15 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
   const { groups, flat: lessons } = orderCurriculum(sections ?? [], (syllabus ?? []) as SyllabusRow[]);
   const index = lessons.findIndex((l) => l.id === lessonId);
   if (index < 0) notFound();
-  const enrolled = !!enrollment;
-  if (!lesson) redirect(`/cursos/${slug}?msg=${encodeURIComponent("Inscríbete en el curso para ver esta lección.")}`);
+  const enrolled = !enrollmentError && enrollment === true;
+  if (!lesson || (!enrolled && !canEdit && !lesson.is_preview)) redirect(`/cursos/${slug}?msg=${encodeURIComponent("Necesitas una inscripción vigente para ver esta lección.")}`);
   const canSeeAll = enrolled || !!canEdit;
 
   const { data: progress } = await supabase.from("progress").select("lesson_id").eq("user_id", user.id).in("lesson_id", lessons.map((l) => l.id));
   const done = new Set((progress ?? []).map((p) => p.lesson_id));
   // Lecciones en orden: se abre hasta la primera que falta completar (quien edita el curso ve todo).
   const firstPending = lessons.findIndex((l) => !done.has(l.id));
-  const unlocked = (i: number) => !course.sequential || !!canEdit || firstPending < 0 || i <= firstPending;
+  const unlocked = (i: number) => !course.sequential || !enrolled || !!canEdit || firstPending < 0 || i <= firstPending;
   const canOpen = (i: number) => (canSeeAll || lessons[i].is_preview) && unlocked(i);
   if (!unlocked(index)) {
     redirect(`/cursos/${slug}/${lessons[firstPending].id}?tarea=${encodeURIComponent("Este curso va en orden: primero completa esta lección.")}`);
@@ -99,6 +99,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
           {KIND_LABEL[lesson.kind]}{lesson.duration_minutes ? ` · ${lesson.duration_minutes} min` : ""}{lesson.is_preview && !enrolled ? " · Vista previa gratis" : ""}
         </p>
         <h1 className="mt-1 text-2xl font-bold">{lesson.title}</h1>
+        {typeof progreso === "string" && <p role="status" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{progreso}</p>}
         {typeof tarea === "string" && lesson.kind !== "tarea" && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{tarea}</p>}
 
         {lesson.kind === "en_vivo" && (
@@ -176,7 +177,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           {prev ? <Link className="btn-secondary" href={`/cursos/${slug}/${prev.id}`}>← Anterior</Link> : <span />}
-          {canSeeAll ? (
+          {enrolled ? (
             <form action={toggleComplete}>
               <input type="hidden" name="lesson_id" value={lesson.id} />
               <input type="hidden" name="course_id" value={course.id} />
@@ -188,7 +189,11 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
               </button>
             </form>
           ) : (
-            <Link className="btn" href={`/cursos/${slug}`}>Inscríbete gratis para ver todo el curso</Link>
+            canEdit ? (
+              next && <Link className="btn-secondary" href={`/cursos/${slug}/${next.id}`}>Siguiente lección →</Link>
+            ) : (
+              <Link className="btn" href={`/cursos/${slug}`}>Ir al curso e inscribirme</Link>
+            )
           )}
         </div>
 
@@ -267,7 +272,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
       </div>
 
       <aside className="card h-fit lg:sticky lg:top-4">
-        {canSeeAll && (
+        {enrolled && (
           <>
             <p className="text-sm text-slate-500">Avance: {done.size} de {lessons.length}</p>
             <div className="mt-2 h-2 rounded-full bg-slate-100"><div className="bg-brand-gradient h-2 rounded-full" style={{ width: `${(done.size / lessons.length) * 100}%` }} /></div>
