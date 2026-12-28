@@ -273,6 +273,7 @@ export const pt: Record<MessageKey, string> = {
   "¿Quieres registrar tu empresa o vender tus cursos?": "Quer cadastrar sua empresa ou vender seus cursos?",
   "Ver mis solicitudes de registro": "Ver minhas solicitações de cadastro",
   "Mi formación académica": "Minha formação acadêmica",
+  "Seguridad de la cuenta": "Segurança da conta",
   "Mis cursos": "Meus cursos",
   "Aún no empiezas ningún curso.": "Você ainda não começou nenhum curso.",
   "Ver cursos": "Ver cursos",

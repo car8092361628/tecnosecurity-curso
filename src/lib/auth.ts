@@ -2,6 +2,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_TENANT_SLUG, getTenant } from "@/lib/tenant";
+import { mfaState } from "@/lib/mfa";
 
 export type Profile = {
   id: string;
@@ -37,13 +38,27 @@ export const getCurrentUser = cache(async () => {
 export async function requireUser(next = "/") {
   const ctx = await getCurrentUser();
   if (!ctx.user) redirect(`/login?next=${encodeURIComponent(next)}`);
+  // Quien activó la app autenticadora debe escribir su código antes de seguir.
+  if ((await mfaState(ctx.supabase)).needsCode) redirect(`/mfa?next=${encodeURIComponent(next)}`);
   return ctx as typeof ctx & { user: NonNullable<typeof ctx.user> };
+}
+
+/**
+ * Paneles de administración e instructor: exigen la verificación en dos pasos (app autenticadora).
+ * Sin app activada se envía a activarla; con app, a escribir el código.
+ */
+async function requireStrongAuth(supabase: Awaited<ReturnType<typeof createClient>>, next: string) {
+  const s = await mfaState(supabase);
+  if (s.current === "aal2") return;
+  if (s.hasFactor) redirect(`/mfa?next=${encodeURIComponent(next)}`);
+  redirect(`/mi-cuenta/seguridad?obligatorio=1&next=${encodeURIComponent(next)}`);
 }
 
 /** Administrador de la empresa del sitio actual (o superadministrador). */
 export async function requireAdmin() {
   const ctx = await requireUser("/admin");
   if (!ctx.isTenantAdmin) redirect("/");
+  await requireStrongAuth(ctx.supabase, "/admin");
   return ctx;
 }
 
@@ -51,6 +66,7 @@ export async function requireAdmin() {
 export async function requireSuperAdmin() {
   const ctx = await requireUser("/admin/empresas");
   if (!ctx.profile?.is_super_admin) redirect("/");
+  await requireStrongAuth(ctx.supabase, "/admin/empresas");
   return ctx;
 }
 
@@ -86,6 +102,7 @@ export async function requireInstructor() {
   const ctx = await requireUser("/instructor");
   const instructor = await getMyInstructor();
   if (instructor?.status !== "approved") redirect("/ensenar");
+  await requireStrongAuth(ctx.supabase, "/instructor");
   return { ...ctx, instructor };
 }
 
@@ -107,6 +124,7 @@ export async function requireCourseEditor(courseId: string, area: EditorArea) {
   if (!course) redirect(fallback);
   const isOwner = course.instructor_id === ctx.user.id && (await getMyInstructor())?.status === "approved";
   if (area === "admin" ? !ctx.isTenantAdmin : !isOwner) redirect(fallback);
+  await requireStrongAuth(ctx.supabase, fallback);
   const base = area === "admin" ? `/admin/cursos/${course.id}` : `/instructor/cursos/${course.id}`;
   return { ...ctx, course, isOwner, area, base };
 }

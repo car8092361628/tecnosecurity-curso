@@ -271,6 +271,7 @@ export const en = {
   "¿Quieres registrar tu empresa o vender tus cursos?": "Want to register your company or sell your courses?",
   "Ver mis solicitudes de registro": "View my applications",
   "Mi formación académica": "My education",
+  "Seguridad de la cuenta": "Account security",
   "Mis cursos": "My courses",
   "Aún no empiezas ningún curso.": "You haven't started any course yet.",
   "Ver cursos": "Browse courses",

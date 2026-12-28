@@ -88,6 +88,8 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
         {t("¿Quieres registrar tu empresa o vender tus cursos?")} <Link className="font-semibold text-brand-700" href="/registro">{t("Ver mis solicitudes de registro")}</Link>
         {" · "}
         <Link className="font-semibold text-brand-700" href="/mi-cuenta/formacion">{t("Mi formación académica")}</Link>
+        {" · "}
+        <Link className="font-semibold text-brand-700" href="/mi-cuenta/seguridad">{t("Seguridad de la cuenta")}</Link>
       </p>
 
       <h2 className="mt-10 text-xl font-bold">{t("Mis cursos")}</h2>
