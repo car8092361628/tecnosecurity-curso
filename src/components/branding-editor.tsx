@@ -14,6 +14,18 @@ const PALETTES: { name: string; from: string; to: string }[] = [
   { name: "Morado", from: "#6d28d9", to: "#a21caf" },
   { name: "Café", from: "#92400e", to: "#b45309" },
   { name: "Grafito", from: "#1f2937", to: "#475569" },
+  { name: "Marino y oro", from: "#172554", to: "#a16207" },
+  { name: "Ejecutivo", from: "#0f172a", to: "#334155" },
+  { name: "Cobalto", from: "#1d4ed8", to: "#0369a1" },
+  { name: "Petróleo", from: "#134e4a", to: "#0f766e" },
+  { name: "Índigo", from: "#312e81", to: "#1e40af" },
+  { name: "Burdeos", from: "#7f1d1d", to: "#991b1b" },
+  { name: "Acero", from: "#0c4a6e", to: "#475569" },
+  { name: "Ciberseguridad", from: "#0f172a", to: "#15803d" },
+  { name: "Carbón y rojo", from: "#18181b", to: "#b91c1c" },
+  { name: "Esmeralda", from: "#065f46", to: "#047857" },
+  { name: "Ciruela", from: "#3b0764", to: "#6d28d9" },
+  { name: "Salud", from: "#0f766e", to: "#0369a1" },
 ];
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
