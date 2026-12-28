@@ -5,6 +5,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { signOut } from "@/app/login/actions";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { MobileMenu } from "@/components/mobile-menu";
+import { GuidedTour } from "@/components/guided-tour";
 
 export async function Header() {
   const { t } = await getT();
@@ -16,18 +17,19 @@ export async function Header() {
 
   const links = (
     <>
-      <Link href="/cursos" className="hover:text-brand-600">{t("Cursos")}</Link>
-      <Link href="/verificar" className="hover:text-brand-600">{t("Verificar")}</Link>
+      <Link href="/cursos" data-tour="cursos" className="hover:text-brand-600">{t("Cursos")}</Link>
+      <Link href="/verificar" data-tour="verificar" className="hover:text-brand-600">{t("Verificar")}</Link>
       {instructor?.status === "approved" ? (
-        <Link href="/instructor" className="hover:text-brand-600">{t("Instructor")}</Link>
+        <Link href="/instructor" data-tour="instructor" className="hover:text-brand-600">{t("Instructor")}</Link>
       ) : (
         <Link href="/ensenar" className="hover:text-brand-600">{t("Enseñar")}</Link>
       )}
-      {ctx?.isTenantAdmin && <Link href="/admin" className="hover:text-brand-600">{t("Administrar")}</Link>}
+      <Link href="/ayuda" data-tour="ayuda" className="hover:text-brand-600">{t("Ayuda")}</Link>
+      {ctx?.isTenantAdmin && <Link href="/admin" data-tour="admin" className="hover:text-brand-600">{t("Administrar")}</Link>}
       {ctx?.user ? (
         <>
-          <Link href="/calendario" className="hover:text-brand-600">{t("Calendario")}</Link>
-          <Link href="/mi-cuenta" className="hover:text-brand-600">{t("Mi cuenta")}</Link>
+          <Link href="/calendario" data-tour="calendario" className="hover:text-brand-600">{t("Calendario")}</Link>
+          <Link href="/mi-cuenta" data-tour="mi-cuenta" className="hover:text-brand-600">{t("Mi cuenta")}</Link>
           <form action={signOut}>
             <button className="rounded-lg border border-slate-300 px-3 py-1 hover:bg-slate-50">{t("Salir")}</button>
           </form>
@@ -54,6 +56,7 @@ export async function Header() {
         <nav className="hidden items-center gap-4 text-sm md:flex">{links}</nav>
         <MobileMenu>{links}</MobileMenu>
       </div>
+      {ctx?.user && <GuidedTour role={ctx.isTenantAdmin ? "empresa" : instructor?.status === "approved" ? "maestro" : "alumno"} />}
     </header>
   );
 }

@@ -3,6 +3,7 @@ export const en = {
   // Menú y pie de página
   "Cursos": "Courses",
   "Verificar": "Verify",
+  "Ayuda": "Help",
   "Instructor": "Instructor",
   "Enseñar": "Teach",
   "Administrar": "Manage",
