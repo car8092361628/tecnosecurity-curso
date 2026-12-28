@@ -1,3 +1,5 @@
+import { getT } from "@/i18n/server";
+import type { MessageKey } from "@/i18n/packs/en";
 import Link from "next/link";
 import { Stars } from "@/components/stars";
 import { formatPrice } from "@/lib/paypal";
@@ -17,9 +19,10 @@ export type CourseCardData = {
   price_cents?: number;
 };
 
-const LEVEL: Record<string, string> = { principiante: "Principiante", intermedio: "Intermedio", avanzado: "Avanzado", todos: "Todos los niveles" };
+const LEVEL: Record<string, MessageKey> = { principiante: "Principiante", intermedio: "Intermedio", avanzado: "Avanzado", todos: "Todos los niveles" };
 
-export function CourseCard({ c }: { c: CourseCardData }) {
+export async function CourseCard({ c }: { c: CourseCardData }) {
+  const { lang, t } = await getT();
   return (
     <Link href={`/cursos/${c.slug}`} className="card group flex flex-col overflow-hidden p-0 transition hover:shadow-md">
       <div className="aspect-video bg-brand-gradient">
@@ -34,9 +37,9 @@ export function CourseCard({ c }: { c: CourseCardData }) {
         <p className="mt-2 line-clamp-2 text-sm text-slate-600">{c.summary}</p>
         <div className="mt-auto pt-3">
           {!!c.rating_count && <Stars value={Number(c.rating_avg)} count={c.rating_count} />}
-          {c.price_cents !== undefined && <p className="mt-1 font-bold">{formatPrice(c.price_cents)}</p>}
+          {c.price_cents !== undefined && <p className="mt-1 font-bold">{formatPrice(c.price_cents, "USD", lang)}</p>}
           <p className="mt-1 text-xs text-slate-500">
-            {[c.level ? LEVEL[c.level] : null, c.estimated_hours ? `${c.estimated_hours} h` : null, c.students ? `${c.students} alumnos` : null].filter(Boolean).join(" · ")}
+            {[c.level ? t(LEVEL[c.level] ?? "Todos los niveles") : null, c.estimated_hours ? `${c.estimated_hours} h` : null, c.students ? t(c.students === 1 ? "{n} alumno" : "{n} alumnos", { n: c.students }) : null].filter(Boolean).join(" · ")}
           </p>
         </div>
       </div>

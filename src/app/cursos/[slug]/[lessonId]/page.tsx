@@ -1,3 +1,5 @@
+import { getT } from "@/i18n/server";
+import { DATE_LOCALE } from "@/i18n/config";
 import Link from "next/link";
 import { RichText } from "@/components/rich-text";
 import { notFound, redirect } from "next/navigation";
@@ -37,6 +39,7 @@ const isAudioFile = (name: string | null) => !!name && /\.mp3$/i.test(name);
 export default async function LessonPage({ params, searchParams }: PageProps<"/cursos/[slug]/[lessonId]">) {
   const { slug, lessonId } = await params;
   const { msg, tarea, progreso } = await searchParams;
+  const { lang, t, tr } = await getT();
   const { supabase, user, tenant } = await requireUser(`/cursos/${slug}/${lessonId}`);
 
   const { ids } = await tenantCourses(supabase, tenant.id);
@@ -59,7 +62,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
   const index = lessons.findIndex((l) => l.id === lessonId);
   if (index < 0) notFound();
   const enrolled = !enrollmentError && enrollment === true;
-  if (!lesson || (!enrolled && !canEdit && !lesson.is_preview)) redirect(`/cursos/${slug}?msg=${encodeURIComponent("Necesitas una inscripción vigente para ver esta lección.")}`);
+  if (!lesson || (!enrolled && !canEdit && !lesson.is_preview)) redirect(`/cursos/${slug}?msg=${encodeURIComponent(t("Necesitas una inscripción vigente para ver esta lección."))}`);
   const canSeeAll = enrolled || !!canEdit;
 
   const { data: progress } = await supabase.from("progress").select("lesson_id").eq("user_id", user.id).in("lesson_id", lessons.map((l) => l.id));
@@ -69,7 +72,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
   const unlocked = (i: number) => !course.sequential || !enrolled || !!canEdit || firstPending < 0 || i <= firstPending;
   const canOpen = (i: number) => (canSeeAll || lessons[i].is_preview) && unlocked(i);
   if (!unlocked(index)) {
-    redirect(`/cursos/${slug}/${lessons[firstPending].id}?tarea=${encodeURIComponent("Este curso va en orden: primero completa esta lección.")}`);
+    redirect(`/cursos/${slug}/${lessons[firstPending].id}?tarea=${encodeURIComponent(t("Este curso va en orden: primero completa esta lección."))}`);
   }
   const prevIndex = lessons.slice(0, index).map((_, i) => i).reverse().find((i) => canOpen(i));
   const prev = prevIndex === undefined ? undefined : lessons[prevIndex];
@@ -105,7 +108,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
       <div>
         <Link href={`/cursos/${slug}`} className="text-sm text-slate-500 hover:underline">← {course.title}</Link>
         <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-brand-700">
-          {KIND_LABEL[lesson.kind]}{lesson.duration_minutes ? ` · ${lesson.duration_minutes} min` : ""}{lesson.is_preview && !enrolled ? " · Vista previa gratis" : ""}
+          {tr(KIND_LABEL[lesson.kind])}{lesson.duration_minutes ? ` · ${lesson.duration_minutes} min` : ""}{lesson.is_preview && !enrolled ? ` · ${t("Vista previa gratis")}` : ""}
         </p>
         <h1 className="mt-1 text-2xl font-bold">{lesson.title}</h1>
         {typeof progreso === "string" && <p role="status" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{progreso}</p>}
@@ -113,15 +116,15 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
 
         {lesson.kind === "en_vivo" && (
           <div className="card mt-4 border-brand-600/30 bg-brand-50">
-            <p className="font-semibold">● Clase en vivo</p>
-            {lesson.live_at && <p className="mt-1 text-sm">Fecha: <LocalTime value={lesson.live_at} /></p>}
-            {lesson.video_url && !embed && !bunnyId && !isYouTube && <a className="btn mt-3" href={lesson.video_url} target="_blank" rel="noreferrer">Entrar a la clase</a>}
+            <p className="font-semibold">{t("● Clase en vivo")}</p>
+            {lesson.live_at && <p className="mt-1 text-sm">{t("Fecha:")} <LocalTime value={lesson.live_at} /></p>}
+            {lesson.video_url && !embed && !bunnyId && !isYouTube && <a className="btn mt-3" href={lesson.video_url} target="_blank" rel="noreferrer">{t("Entrar a la clase")}</a>}
           </div>
         )}
         {bunnyId && (protectedSrc ? (
           <ProtectedPlayer src={protectedSrc} title={lesson.title} watermark={user.email ?? user.id} />
         ) : (
-          <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">El video protegido no está disponible ahora. Avisa al administrador.</p>
+          <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{t("El video protegido no está disponible ahora. Avisa al administrador.")}</p>
         ))}
         {isYouTube && <YouTubeGuarded lessonId={lesson.id} title={lesson.title} watermark={user.email ?? user.id} />}
         {embed ? (
@@ -129,7 +132,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
             <iframe src={embed} title={lesson.title} className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
           </div>
         ) : lesson.video_url && !bunnyId && !isYouTube && lesson.kind !== "en_vivo" ? (
-          <a className="btn mt-4" href={lesson.video_url} target="_blank" rel="noreferrer">Ver video</a>
+          <a className="btn mt-4" href={lesson.video_url} target="_blank" rel="noreferrer">{t("Ver video")}</a>
         ) : null}
         {fileUrl && isVideoFile(lesson.file_name) && (
           <video className="mt-4 aspect-video w-full rounded-2xl bg-black" src={fileUrl} controls controlsList="nodownload" preload="metadata" />
@@ -139,34 +142,34 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
         {fileUrl && (
           <a className="card mt-4 flex items-center gap-3 hover:border-brand-600" href={fileUrl} target="_blank" rel="noreferrer" download={lesson.file_name ?? undefined}>
             <span className="text-2xl" aria-hidden="true">⬇</span>
-            <span><span className="block font-semibold">{lesson.file_name}</span><span className="text-sm text-slate-500">Descargar material</span></span>
+            <span><span className="block font-semibold">{lesson.file_name}</span><span className="text-sm text-slate-500">{t("Descargar material")}</span></span>
           </a>
         )}
 
         {lesson.kind === "tarea" && (
           <section id="tarea" className="card mt-6 space-y-4 border-brand-600/30">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-bold">✎ Tu entrega</h2>
+              <h2 className="text-lg font-bold">{t("✎ Tu entrega")}</h2>
               {lesson.due_at && (
                 <p className={`text-sm ${new Date(lesson.due_at) < new Date() && !submission ? "font-semibold text-red-600" : "text-slate-600"}`}>
-                  Fecha límite: <LocalTime value={lesson.due_at} />
+                  {t("Fecha límite:")} <LocalTime value={lesson.due_at} />
                 </p>
               )}
             </div>
             {typeof tarea === "string" && <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">{tarea}</p>}
-            {canEdit && <p className="text-sm text-slate-600">Ves esta tarea como editor del curso. Las entregas y las notas están en <b>Calificaciones</b>, en el panel del curso.</p>}
+            {canEdit && <p className="text-sm text-slate-600">{t("Ves esta tarea como editor del curso. Las entregas y las notas están en Calificaciones, en el panel del curso.")}</p>}
             {submission && (
               <div className="rounded-xl bg-slate-50 p-4 text-sm">
-                <p className="text-slate-500">Entregada el {new Date(submission.submitted_at).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" })}</p>
+                <p className="text-slate-500">{t("Entregada el {date}", { date: new Date(submission.submitted_at).toLocaleString(DATE_LOCALE[lang], { dateStyle: "medium", timeStyle: "short" }) })}</p>
                 {submission.body && <p className="mt-2 whitespace-pre-line text-slate-800">{submission.body}</p>}
                 {submissionUrl && <a className="mt-2 inline-block font-semibold text-brand-700 hover:underline" href={submissionUrl} target="_blank" rel="noreferrer">📎 {submission.file_name}</a>}
                 {submission.grade !== null ? (
                   <div className="mt-3 rounded-lg border border-brand-600/30 bg-white p-3">
-                    <p className="font-bold">Nota: {submission.grade} / 100</p>
+                    <p className="font-bold">{t("Nota: {n} / 100", { n: submission.grade })}</p>
                     {submission.feedback && <p className="mt-1 whitespace-pre-line text-slate-700">{submission.feedback}</p>}
                   </div>
                 ) : (
-                  <p className="mt-3 text-slate-500">Pendiente de calificar. Puedes cambiar tu entrega hasta que tenga nota.</p>
+                  <p className="mt-3 text-slate-500">{t("Pendiente de calificar. Puedes cambiar tu entrega hasta que tenga nota.")}</p>
                 )}
               </div>
             )}
@@ -175,23 +178,23 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
                 <input type="hidden" name="lesson_id" value={lesson.id} />
                 <input type="hidden" name="course_id" value={course.id} />
                 <input type="hidden" name="slug" value={slug} />
-                <textarea className="input" name="body" rows={5} maxLength={20000} defaultValue={submission?.body ?? ""} placeholder="Escribe tu respuesta (opcional si subes un archivo)" />
+                <textarea className="input" name="body" rows={5} maxLength={20000} defaultValue={submission?.body ?? ""} placeholder={t("Escribe tu respuesta (opcional si subes un archivo)")} />
                 <FileUpload
                   courseId={course.id}
                   bucket="submissions"
                   folder={`${course.id}/${user.id}`}
                   currentPath={submission?.file_path ?? null}
                   currentName={submission?.file_name ?? null}
-                  hint="PDF, imágenes, Office o ZIP. Máximo 50 MB."
+                  hint={t("PDF, imágenes, Office o ZIP. Máximo 50 MB.")}
                 />
-                <button className="btn">{submission ? "Actualizar entrega" : "Entregar tarea"}</button>
+                <button className="btn">{submission ? t("Actualizar entrega") : t("Entregar tarea")}</button>
               </form>
             )}
           </section>
         )}
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          {prev ? <Link className="btn-secondary" href={`/cursos/${slug}/${prev.id}`}>← Anterior</Link> : <span />}
+          {prev ? <Link className="btn-secondary" href={`/cursos/${slug}/${prev.id}`}>{t("← Anterior")}</Link> : <span />}
           {enrolled ? (
             <form action={toggleComplete}>
               <input type="hidden" name="lesson_id" value={lesson.id} />
@@ -200,32 +203,32 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
               <input type="hidden" name="done" value={isDone ? "1" : "0"} />
               <input type="hidden" name="next_id" value={next?.id ?? ""} />
               <button className={isDone ? "btn-secondary" : "btn"}>
-                {isDone ? "Marcar como no vista" : next ? "Marcar como vista y seguir →" : "Marcar como vista"}
+                {isDone ? t("Marcar como no vista") : next ? t("Marcar como vista y seguir →") : t("Marcar como vista")}
               </button>
             </form>
           ) : (
             canEdit ? (
-              next && <Link className="btn-secondary" href={`/cursos/${slug}/${next.id}`}>Siguiente lección →</Link>
+              next && <Link className="btn-secondary" href={`/cursos/${slug}/${next.id}`}>{t("Siguiente lección →")}</Link>
             ) : (
-              <Link className="btn" href={`/cursos/${slug}`}>Ir al curso e inscribirme</Link>
+              <Link className="btn" href={`/cursos/${slug}`}>{t("Ir al curso e inscribirme")}</Link>
             )
           )}
         </div>
 
         <section id="preguntas" className="mt-12">
-          <h2 className="text-xl font-bold">Preguntas y respuestas</h2>
+          <h2 className="text-xl font-bold">{t("Preguntas y respuestas")}</h2>
           {msg && <p className="mt-2 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">{String(msg)}</p>}
           {!canSeeAll ? (
-            <p className="mt-2 text-sm text-slate-500">Inscríbete en el curso para ver las preguntas y hacer las tuyas.</p>
+            <p className="mt-2 text-sm text-slate-500">{t("Inscríbete en el curso para ver las preguntas y hacer las tuyas.")}</p>
           ) : (
             <>
               <form action={askQuestion} className="card mt-4 space-y-3">
                 <input type="hidden" name="lesson_id" value={lesson.id} />
                 <input type="hidden" name="course_id" value={course.id} />
                 <input type="hidden" name="slug" value={slug} />
-                <label className="label" htmlFor="q-body">¿Tienes una duda sobre esta lección?</label>
-                <textarea id="q-body" className="input" name="body" rows={3} minLength={3} maxLength={4000} required placeholder="Escribe tu pregunta. El instructor y otros alumnos pueden responderla." />
-                <div className="flex justify-end"><button className="btn">Publicar pregunta</button></div>
+                <label className="label" htmlFor="q-body">{t("¿Tienes una duda sobre esta lección?")}</label>
+                <textarea id="q-body" className="input" name="body" rows={3} minLength={3} maxLength={4000} required placeholder={t("Escribe tu pregunta. El instructor y otros alumnos pueden responderla.")} />
+                <div className="flex justify-end"><button className="btn">{t("Publicar pregunta")}</button></div>
               </form>
               <ul className="mt-6 space-y-5">
                 {(questions ?? []).map((q) => {
@@ -233,12 +236,12 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
                   return (
                     <li key={q.id} className="card">
                       <div className="flex items-start justify-between gap-3">
-                        <p className="text-sm"><strong>{q.author_name || "Alumno"}</strong> <span className="text-slate-400">· {new Date(q.created_at).toLocaleDateString("es")}</span></p>
+                        <p className="text-sm"><strong>{q.author_name || t("Alumno")}</strong> <span className="text-slate-400">· {new Date(q.created_at).toLocaleDateString(DATE_LOCALE[lang])}</span></p>
                         {(q.user_id === user.id || canEdit) && (
                           <form action={deletePost}>
                             <input type="hidden" name="type" value="question" /><input type="hidden" name="id" value={q.id} />
                             <input type="hidden" name="lesson_id" value={lesson.id} /><input type="hidden" name="slug" value={slug} />
-                            <button className="text-xs text-red-600 hover:underline">Borrar</button>
+                            <button className="text-xs text-red-600 hover:underline">{t("Borrar")}</button>
                           </form>
                         )}
                       </div>
@@ -249,15 +252,15 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
                             <li key={a.id}>
                               <div className="flex items-start justify-between gap-3">
                                 <p className="text-sm">
-                                  <strong>{a.author_name || "Alumno"}</strong>
-                                  {a.is_instructor && <span className="ml-2 rounded bg-brand-600 px-1.5 py-0.5 text-xs font-semibold text-white">Instructor</span>}
-                                  <span className="text-slate-400"> · {new Date(a.created_at).toLocaleDateString("es")}</span>
+                                  <strong>{a.author_name || t("Alumno")}</strong>
+                                  {a.is_instructor && <span className="ml-2 rounded bg-brand-600 px-1.5 py-0.5 text-xs font-semibold text-white">{t("Instructor")}</span>}
+                                  <span className="text-slate-400"> · {new Date(a.created_at).toLocaleDateString(DATE_LOCALE[lang])}</span>
                                 </p>
                                 {(a.user_id === user.id || canEdit) && (
                                   <form action={deletePost}>
                                     <input type="hidden" name="type" value="answer" /><input type="hidden" name="id" value={a.id} />
                                     <input type="hidden" name="lesson_id" value={lesson.id} /><input type="hidden" name="slug" value={slug} />
-                                    <button className="text-xs text-red-600 hover:underline">Borrar</button>
+                                    <button className="text-xs text-red-600 hover:underline">{t("Borrar")}</button>
                                   </form>
                                 )}
                               </div>
@@ -267,19 +270,19 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
                         </ul>
                       )}
                       <details className="mt-3">
-                        <summary className="cursor-pointer text-sm font-semibold text-brand-700">Responder</summary>
+                        <summary className="cursor-pointer text-sm font-semibold text-brand-700">{t("Responder")}</summary>
                         <form action={answerQuestion} className="mt-2 space-y-2">
                           <input type="hidden" name="question_id" value={q.id} />
                           <input type="hidden" name="lesson_id" value={lesson.id} />
                           <input type="hidden" name="slug" value={slug} />
                           <textarea className="input" name="body" rows={2} maxLength={4000} required />
-                          <button className="btn-secondary">Enviar respuesta</button>
+                          <button className="btn-secondary">{t("Enviar respuesta")}</button>
                         </form>
                       </details>
                     </li>
                   );
                 })}
-                {(questions ?? []).length === 0 && <li className="text-sm text-slate-500">Todavía no hay preguntas en esta lección.</li>}
+                {(questions ?? []).length === 0 && <li className="text-sm text-slate-500">{t("Todavía no hay preguntas en esta lección.")}</li>}
               </ul>
             </>
           )}
@@ -289,7 +292,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
       <aside className="card h-fit lg:sticky lg:top-4">
         {enrolled && (
           <>
-            <p className="text-sm text-slate-500">Avance: {done.size} de {lessons.length}</p>
+            <p className="text-sm text-slate-500">{t("Avance: {done} de {total}", { done: done.size, total: lessons.length })}</p>
             <div className="mt-2 h-2 rounded-full bg-slate-100"><div className="bg-brand-gradient h-2 rounded-full" style={{ width: `${(done.size / lessons.length) * 100}%` }} /></div>
           </>
         )}
@@ -305,7 +308,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
                     <>
                       <span className={done.has(l.id) ? "text-brand-600" : "text-slate-400"}>{done.has(l.id) ? "✓" : `${number}.`}</span>
                       <span className="flex-1">{l.title}</span>
-                      <span className="text-xs text-slate-400" aria-label={KIND_LABEL[l.kind]}>{open ? KIND_ICON[l.kind] : "🔒"}</span>
+                      <span className="text-xs text-slate-400" aria-label={tr(KIND_LABEL[l.kind])}>{open ? KIND_ICON[l.kind] : "🔒"}</span>
                     </>
                   );
                   return (

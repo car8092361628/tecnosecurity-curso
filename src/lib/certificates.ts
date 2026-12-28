@@ -1,3 +1,4 @@
+import { DATE_LOCALE, type Lang } from "@/i18n/config";
 import { randomInt } from "node:crypto";
 
 // Sin letras ni números que se confundan (0/O, 1/I/L)
@@ -42,8 +43,8 @@ export function verifyUrl(origin: string, code: string) {
   return `${origin}/verificar/${encodeURIComponent(code)}`;
 }
 
-export function formatDate(date: string) {
-  return new Date(`${date}T00:00:00`).toLocaleDateString("es", {
+export function formatDate(date: string, lang: Lang = "es") {
+  return new Date(`${date}T00:00:00`).toLocaleDateString(DATE_LOCALE[lang], {
     day: "numeric",
     month: "long",
     year: "numeric",

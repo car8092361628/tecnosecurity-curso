@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
+import { LOCALE_TAG, type Lang } from "@/i18n/config";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -18,11 +20,11 @@ declare global {
 }
 
 let sdkPromise: Promise<PayPalSDK> | null = null;
-function loadSdk(clientId: string) {
+function loadSdk(clientId: string, lang: Lang) {
   if (window.paypal) return Promise.resolve(window.paypal);
   sdkPromise ??= new Promise((resolve, reject) => {
     const s = document.createElement("script");
-    s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture&components=buttons&locale=es_ES`;
+    s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture&components=buttons&locale=${LOCALE_TAG[lang]}`;
     s.async = true;
     s.onload = () => (window.paypal ? resolve(window.paypal) : reject(new Error("PayPal no cargó")));
     s.onerror = () => { sdkPromise = null; reject(new Error("PayPal no cargó")); };
@@ -34,6 +36,7 @@ function loadSdk(clientId: string) {
 /** Botones de PayPal (incluye "Tarjeta de débito o crédito"). El servidor crea y confirma la orden. */
 export function PayPalCheckout({ courseId, clientId, couponCode }: { courseId: string; clientId: string; couponCode?: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const { lang, t } = useT();
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,7 +44,7 @@ export function PayPalCheckout({ courseId, clientId, couponCode }: { courseId: s
   useEffect(() => {
     let buttons: PayPalButtons | null = null;
     let cancelled = false;
-    loadSdk(clientId)
+    loadSdk(clientId, lang)
       .then((paypal) => {
         if (cancelled || !ref.current) return;
         buttons = paypal.Buttons({
@@ -51,7 +54,7 @@ export function PayPalCheckout({ courseId, clientId, couponCode }: { courseId: s
             const res = await fetch("/api/paypal/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseId, couponCode }) });
             const data = (await res.json()) as { id?: string; error?: string };
             if (!res.ok || !data.id) {
-              setMessage(data.error ?? "No se pudo iniciar el pago.");
+              setMessage(data.error ?? t("No se pudo iniciar el pago."));
               throw new Error(data.error);
             }
             return data.id;
@@ -66,26 +69,26 @@ export function PayPalCheckout({ courseId, clientId, couponCode }: { courseId: s
               return;
             }
             setBusy(false);
-            setMessage(data.error ?? "No se pudo confirmar el pago.");
+            setMessage(data.error ?? t("No se pudo confirmar el pago."));
           },
-          onCancel: () => setMessage("Cancelaste el pago. No se te cobró nada."),
-          onError: () => setMessage((m) => m || "Hubo un problema con PayPal. Intenta de nuevo."),
+          onCancel: () => setMessage(t("Cancelaste el pago. No se te cobró nada.")),
+          onError: () => setMessage((m) => m || t("Hubo un problema con PayPal. Intenta de nuevo.")),
         });
         return buttons.render(ref.current);
       })
-      .catch(() => setMessage("No se pudo cargar PayPal. Revisa tu conexión o desactiva el bloqueador de anuncios."));
+      .catch(() => setMessage(t("No se pudo cargar PayPal. Revisa tu conexión o desactiva el bloqueador de anuncios.")));
     return () => {
       cancelled = true;
       buttons?.close?.();
     };
-  }, [clientId, courseId, couponCode, router]);
+  }, [clientId, courseId, couponCode, router, lang, t]);
 
   return (
     <div className="rounded-xl bg-white p-3 text-slate-800">
-      {busy && <p className="mb-2 text-sm font-semibold">Confirmando tu pago…</p>}
+      {busy && <p className="mb-2 text-sm font-semibold">{t("Confirmando tu pago…")}</p>}
       <div ref={ref} className={busy ? "pointer-events-none opacity-50" : ""} />
       {message && <p className="mt-2 text-sm text-red-700">{message}</p>}
-      <p className="mt-2 text-xs text-slate-500">Paga con tu cuenta PayPal o con tarjeta de débito o crédito, sin crear cuenta.</p>
+      <p className="mt-2 text-xs text-slate-500">{t("Paga con tu cuenta PayPal o con tarjeta de débito o crédito, sin crear cuenta.")}</p>
     </div>
   );
 }

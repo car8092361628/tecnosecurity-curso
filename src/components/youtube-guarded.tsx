@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { lessonYouTubeId } from "@/lib/video-access";
 
@@ -92,6 +93,7 @@ const fmt = (s: number) => {
  * No es protección total: alguien con conocimientos técnicos aún puede encontrar el video.
  */
 export function YouTubeGuarded({ lessonId, title, watermark }: { lessonId: string; title: string; watermark: string }) {
+  const { t } = useT();
   const boxRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null);
@@ -247,7 +249,7 @@ export function YouTubeGuarded({ lessonId, title, watermark }: { lessonId: strin
   };
 
   if (state === "denied") {
-    return <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">No se pudo cargar el video de esta lección.</p>;
+    return <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{t("No se pudo cargar el video de esta lección.")}</p>;
   }
 
   return (
@@ -258,11 +260,11 @@ export function YouTubeGuarded({ lessonId, title, watermark }: { lessonId: strin
     >
       <div ref={hostRef} title={title} className="pointer-events-none absolute inset-0 [&>iframe]:h-full [&>iframe]:w-full" />
       {/* Capa que recibe los clics: el alumno no llega a los enlaces de YouTube. */}
-      <button type="button" aria-label={playing ? "Pausar" : "Reproducir"} className="absolute inset-0 h-full w-full cursor-pointer bg-transparent" onClick={toggle} onDoubleClick={fullscreen} />
+      <button type="button" aria-label={playing ? t("Pausar") : t("Reproducir")} className="absolute inset-0 h-full w-full cursor-pointer bg-transparent" onClick={toggle} onDoubleClick={fullscreen} />
       {inspecting && (
-        <span className="absolute inset-0 grid place-items-center bg-black px-6 text-center text-sm text-white/80">Cierra las herramientas de desarrollador del navegador para seguir viendo el video.</span>
+        <span className="absolute inset-0 grid place-items-center bg-black px-6 text-center text-sm text-white/80">{t("Cierra las herramientas de desarrollador del navegador para seguir viendo el video.")}</span>
       )}
-      {state === "loading" && !inspecting && <span className="absolute inset-0 grid place-items-center text-sm text-white/70">Cargando video…</span>}
+      {state === "loading" && !inspecting && <span className="absolute inset-0 grid place-items-center text-sm text-white/70">{t("Cargando video…")}</span>}
       {state === "ready" && !playing && (
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center">
           <span className="grid h-16 w-16 place-items-center rounded-full bg-black/60 text-3xl text-white">▶</span>
@@ -273,11 +275,11 @@ export function YouTubeGuarded({ lessonId, title, watermark }: { lessonId: strin
       </span>
       {state === "ready" && (
         <div className="absolute inset-x-0 bottom-0 flex items-center gap-3 bg-gradient-to-t from-black/80 to-transparent px-3 pb-2 pt-6 text-sm text-white opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
-          <button type="button" onClick={toggle} aria-label={playing ? "Pausar" : "Reproducir"} className="w-6 text-lg">{playing ? "❚❚" : "▶"}</button>
+          <button type="button" onClick={toggle} aria-label={playing ? t("Pausar") : t("Reproducir")} className="w-6 text-lg">{playing ? "❚❚" : "▶"}</button>
           <span className="tabular-nums">{fmt(time)}</span>
           <input
             type="range"
-            aria-label="Avance del video"
+            aria-label={t("Avance del video")}
             min={0}
             max={Math.max(1, duration)}
             step={1}
@@ -286,9 +288,9 @@ export function YouTubeGuarded({ lessonId, title, watermark }: { lessonId: strin
             className="flex-1 accent-white"
           />
           <span className="tabular-nums">{fmt(duration)}</span>
-          <button type="button" onClick={nextRate} aria-label="Velocidad" className="w-10 text-xs font-semibold">{rate}x</button>
-          <button type="button" onClick={toggleMute} aria-label={muted ? "Activar sonido" : "Silenciar"}>{muted ? "🔇" : "🔊"}</button>
-          <button type="button" onClick={fullscreen} aria-label="Pantalla completa">⛶</button>
+          <button type="button" onClick={nextRate} aria-label={t("Velocidad")} className="w-10 text-xs font-semibold">{rate}x</button>
+          <button type="button" onClick={toggleMute} aria-label={muted ? t("Activar sonido") : t("Silenciar")}>{muted ? "🔇" : "🔊"}</button>
+          <button type="button" onClick={fullscreen} aria-label={t("Pantalla completa")}>⛶</button>
         </div>
       )}
     </div>

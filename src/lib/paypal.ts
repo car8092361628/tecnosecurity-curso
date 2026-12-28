@@ -1,6 +1,8 @@
 // PayPal Orders v2 desde el servidor. El botón de PayPal también ofrece pagar con tarjeta (Visa, Mastercard...).
 // Variables: PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_ENV (sandbox | live), NEXT_PUBLIC_PAYPAL_CLIENT_ID, PAYPAL_WEBHOOK_ID.
 
+import { DATE_LOCALE, type Lang } from "@/i18n/config";
+import { translate } from "@/i18n/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export function isPayPalConfigured() {
@@ -9,8 +11,8 @@ export function isPayPalConfigured() {
 
 const baseUrl = () => (process.env.PAYPAL_ENV === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com");
 
-export const formatPrice = (cents: number, currency = "USD") =>
-  cents === 0 ? "Gratis" : new Intl.NumberFormat("es", { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(cents / 100) + (currency === "USD" ? " USD" : "");
+export const formatPrice = (cents: number, currency = "USD", lang: Lang = "es") =>
+  cents === 0 ? translate(lang, "Gratis") : new Intl.NumberFormat(DATE_LOCALE[lang], { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(cents / 100) + (currency === "USD" ? " USD" : "");
 
 const toValue = (cents: number) => (cents / 100).toFixed(2);
 const toCents = (value: string) => Math.round(Number.parseFloat(value) * 100);

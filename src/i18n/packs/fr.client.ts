@@ -1,0 +1,47 @@
+import type { ClientKey } from "@/i18n/packs/en.client";
+
+/** Francés: textos de los componentes del navegador. La clave es el texto en español; los {datos} se completan al mostrarlo. */
+export const fr: Record<ClientKey, string> = {
+  "Idioma": "Langue",
+  "Menú": "Menu",
+  "Algo salió mal": "Une erreur s'est produite",
+  "Ya quedó registrado para revisarlo. Puedes intentarlo otra vez.": "Le problème a été enregistré pour être examiné. Vous pouvez réessayer.",
+  "Intentar de nuevo": "Réessayer",
+  "Tiempo restante: {time}": "Temps restant : {time}",
+  // Compra
+  "No se pudo revisar el cupón.": "Impossible de vérifier le code promo.",
+  "No se pudo canjear el cupón.": "Impossible d'utiliser le code promo.",
+  "Cupón {code}: {label}": "Code promo {code} : {label}",
+  "Quitar": "Retirer",
+  "Código del cupón": "Code promo",
+  "Aplicar": "Appliquer",
+  "¿Tienes un cupón de descuento?": "Vous avez un code promo ?",
+  "Inscribiendo…": "Inscription en cours…",
+  "Inscribirme gratis con el cupón": "M'inscrire gratuitement avec le code promo",
+  "Las compras se habilitarán muy pronto.": "Les achats seront bientôt disponibles.",
+  "No se pudo iniciar el pago.": "Impossible de lancer le paiement.",
+  "No se pudo confirmar el pago.": "Impossible de confirmer le paiement.",
+  "Cancelaste el pago. No se te cobró nada.": "Vous avez annulé le paiement. Rien ne vous a été facturé.",
+  "Hubo un problema con PayPal. Intenta de nuevo.": "Un problème est survenu avec PayPal. Réessayez.",
+  "No se pudo cargar PayPal. Revisa tu conexión o desactiva el bloqueador de anuncios.": "Impossible de charger PayPal. Vérifiez votre connexion ou désactivez votre bloqueur de publicités.",
+  "Confirmando tu pago…": "Confirmation de votre paiement…",
+  "Paga con tu cuenta PayPal o con tarjeta de débito o crédito, sin crear cuenta.": "Payez avec votre compte PayPal ou par carte de débit ou de crédit, sans créer de compte.",
+  // Subir archivos
+  "El archivo pesa más de 50 MB. Para videos largos usa un enlace de YouTube o Vimeo.": "Le fichier dépasse 50 Mo. Pour les longues vidéos, utilisez un lien YouTube ou Vimeo.",
+  "Ese tipo de archivo no está permitido.": "Ce type de fichier n'est pas autorisé.",
+  "No se pudo subir el archivo. Intenta de nuevo.": "Impossible d'envoyer le fichier. Réessayez.",
+  "Subiendo…": "Envoi en cours…",
+  "Cambiar archivo": "Changer de fichier",
+  "Subir archivo": "Envoyer un fichier",
+  // Reproductor
+  "No se pudo cargar el video de esta lección.": "Impossible de charger la vidéo de cette leçon.",
+  "Cierra las herramientas de desarrollador del navegador para seguir viendo el video.": "Fermez les outils de développement du navigateur pour continuer à regarder la vidéo.",
+  "Cargando video…": "Chargement de la vidéo…",
+  "Pausar": "Pause",
+  "Reproducir": "Lire",
+  "Avance del video": "Progression de la vidéo",
+  "Velocidad": "Vitesse",
+  "Activar sonido": "Activer le son",
+  "Silenciar": "Couper le son",
+  "Pantalla completa": "Plein écran",
+};

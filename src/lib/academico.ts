@@ -1,5 +1,8 @@
 // Formación académica: títulos, certificaciones y experiencia (ver supabase/academico.sql).
 
+import { DATE_LOCALE, type Lang } from "@/i18n/config";
+import { translateWith, type Vars } from "@/i18n/translate";
+
 export type AcademicKind = "degree" | "certification" | "experience";
 
 export type AcademicRecord = {
@@ -51,15 +54,19 @@ export function daysToExpire(expires: string | null) {
   return Math.ceil((end.getTime() - Date.now()) / 86_400_000);
 }
 
-const fmtMonth = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("es", { month: "short", year: "numeric" }) : "");
+const fmtMonth = (d: string | null, lang: Lang) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString(DATE_LOCALE[lang], { month: "short", year: "numeric" }) : "");
 
 /** Línea corta para mostrar un registro, por ejemplo "Licenciatura · UMSA · 2015". */
-export function recordSummary(r: Pick<AcademicRecord, "kind" | "level" | "institution" | "year" | "start_date" | "end_date" | "expires_on">) {
+export function recordSummary(
+  r: Pick<AcademicRecord, "kind" | "level" | "institution" | "year" | "start_date" | "end_date" | "expires_on">,
+  lang: Lang = "es",
+  tr: (text: string, vars?: Vars) => string = (text, vars) => translateWith(null, text, vars),
+) {
   if (r.kind === "experience") {
-    const range = `${fmtMonth(r.start_date)} – ${r.end_date ? fmtMonth(r.end_date) : "actual"}`;
+    const range = `${fmtMonth(r.start_date, lang)} – ${r.end_date ? fmtMonth(r.end_date, lang) : tr("actual")}`;
     return [r.institution, r.start_date ? range : ""].filter(Boolean).join(" · ");
   }
-  const parts = [r.kind === "degree" ? levelName(r.level) : "", r.institution, r.year ? String(r.year) : ""];
-  if (r.kind === "certification" && r.expires_on) parts.push(`vence ${fmtMonth(r.expires_on)}`);
+  const parts = [r.kind === "degree" ? tr(levelName(r.level)) : "", r.institution, r.year ? String(r.year) : ""];
+  if (r.kind === "certification" && r.expires_on) parts.push(tr("vence {date}", { date: fmtMonth(r.expires_on, lang) }));
   return parts.filter(Boolean).join(" · ");
 }

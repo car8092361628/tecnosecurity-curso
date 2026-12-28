@@ -1,3 +1,4 @@
+import { getT, pageMetadata } from "@/i18n/server";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { OnboardingBanner } from "@/components/onboarding-banner";
@@ -6,7 +7,7 @@ import { tenantCourses } from "@/lib/tenant-courses";
 import { publicVerifyUrl, siteLink } from "@/lib/tenant";
 import { acceptInvitation } from "@/app/invitaciones/actions";
 
-export const metadata = { title: "Mi cuenta" };
+export const generateMetadata = pageMetadata("Mi cuenta");
 
 function linkedInUrl(c: { code: string; course_title: string; issued_at: string; expires_at: string }, org: string, certUrl: string) {
   const issued = new Date(`${c.issued_at}T00:00:00`);
@@ -26,6 +27,7 @@ function linkedInUrl(c: { code: string; course_title: string; issued_at: string;
 }
 
 export default async function AccountPage({ searchParams }: PageProps<"/mi-cuenta">) {
+  const { lang, t, tr } = await getT();
   const sp = await searchParams;
   const { supabase, user, profile, tenant } = await requireUser("/mi-cuenta");
 
@@ -57,14 +59,14 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
-      <h1 className="text-3xl font-bold">Hola, {profile?.first_name || user.email}</h1>
-      {sp.ok === "contrasena" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Tu contraseña se cambió correctamente.</p>}
+      <h1 className="text-3xl font-bold">{t("Hola, {name}", { name: profile?.first_name || (user.email ?? "") })}</h1>
+      {sp.ok === "contrasena" && <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">{t("Tu contraseña se cambió correctamente.")}</p>}
 
-      {sp.invitacion === "error" && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">No pudimos aceptar esa invitación. Puede que la empresa la haya retirado.</p>}
+      {sp.invitacion === "error" && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{t("No pudimos aceptar esa invitación. Puede que la empresa la haya retirado.")}</p>}
       {invitations.length > 0 && (
         <section className="card mt-6">
-          <h2 className="text-lg font-semibold">Invitaciones de empresas</h2>
-          <p className="mt-1 text-sm text-slate-600">Al aceptar, la empresa verá tu nombre, tu correo y tu avance en sus cursos.</p>
+          <h2 className="text-lg font-semibold">{t("Invitaciones de empresas")}</h2>
+          <p className="mt-1 text-sm text-slate-600">{t("Al aceptar, la empresa verá tu nombre, tu correo y tu avance en sus cursos.")}</p>
           <ul className="mt-3 divide-y divide-slate-100">
             {invitations.map((i) => (
               <li key={i.tenant_id} className="flex flex-wrap items-center justify-between gap-3 py-2">
@@ -72,7 +74,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
                 <form action={acceptInvitation}>
                   <input type="hidden" name="tenant_id" value={i.tenant_id} />
                   <input type="hidden" name="next" value={siteLink(i.tenant_slug)} />
-                  <button className="btn px-3 py-1 text-sm">Aceptar e ir a su sitio</button>
+                  <button className="btn px-3 py-1 text-sm">{t("Aceptar e ir a su sitio")}</button>
                 </form>
               </li>
             ))}
@@ -81,30 +83,30 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
       )}
       <div className="mt-6"><OnboardingBanner supabase={supabase} userId={user.id} /></div>
       <p className="mt-4 text-sm text-slate-600">
-        <Link className="font-semibold text-brand-700" href="/primeros-pasos">Primeros pasos</Link>
+        <Link className="font-semibold text-brand-700" href="/primeros-pasos">{t("Primeros pasos")}</Link>
         {" · "}
-        ¿Quieres registrar tu empresa o vender tus cursos? <Link className="font-semibold text-brand-700" href="/registro">Ver mis solicitudes de registro</Link>
+        {t("¿Quieres registrar tu empresa o vender tus cursos?")} <Link className="font-semibold text-brand-700" href="/registro">{t("Ver mis solicitudes de registro")}</Link>
         {" · "}
-        <Link className="font-semibold text-brand-700" href="/mi-cuenta/formacion">Mi formación académica</Link>
+        <Link className="font-semibold text-brand-700" href="/mi-cuenta/formacion">{t("Mi formación académica")}</Link>
       </p>
 
-      <h2 className="mt-10 text-xl font-bold">Mis cursos</h2>
+      <h2 className="mt-10 text-xl font-bold">{t("Mis cursos")}</h2>
       {courses.size === 0 ? (
-        <p className="mt-2 text-slate-600">Aún no empiezas ningún curso. <Link className="font-semibold text-brand-700" href="/cursos">Ver cursos</Link></p>
+        <p className="mt-2 text-slate-600">{t("Aún no empiezas ningún curso.")} <Link className="font-semibold text-brand-700" href="/cursos">{t("Ver cursos")}</Link></p>
       ) : (
         <ul className="mt-4 grid gap-3 md:grid-cols-2">
           {[...courses.values()].map((c) => (
             <li key={c.slug} className="card">
               <Link href={`/cursos/${c.slug}`} className="font-bold hover:text-brand-700">{c.title}</Link>
-              <p className="text-sm text-slate-500">{c.done} lecciones vistas</p>
+              <p className="text-sm text-slate-500">{t(c.done === 1 ? "{n} lección vista" : "{n} lecciones vistas", { n: c.done })}</p>
             </li>
           ))}
         </ul>
       )}
 
-      <h2 className="mt-10 text-xl font-bold">Mis certificados</h2>
+      <h2 className="mt-10 text-xl font-bold">{t("Mis certificados")}</h2>
       {!certificates?.length ? (
-        <p className="mt-2 text-slate-600">Cuando apruebes un curso, tu certificado aparecerá aquí.</p>
+        <p className="mt-2 text-slate-600">{t("Cuando apruebes un curso, tu certificado aparecerá aquí.")}</p>
       ) : (
         <ul className="mt-4 space-y-3">
           {certificates.map((c) => {
@@ -114,13 +116,13 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
                 <div>
                   <p className="font-bold">{c.course_title}</p>
                   <p className="text-sm text-slate-500">
-                    {c.code} · {MODALITY_LABEL[c.modality]} · Vigente hasta {formatDate(c.expires_at)} · <span className="capitalize">{status}</span>
+                    {c.code} · {tr(MODALITY_LABEL[c.modality] ?? c.modality)} · {t("Vigente hasta {date}", { date: formatDate(c.expires_at, lang) })} · <span className="capitalize">{t(status)}</span>
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <a className="btn" href={`/api/certificados/${c.code}/pdf?apellido=${encodeURIComponent(c.last_name)}`}>PDF</a>
-                  <a className="btn-secondary" href={linkedInUrl(c, tenant.name, verifyLinks.get(c.code) ?? "")} target="_blank" rel="noreferrer">Agregar a LinkedIn</a>
-                  <Link className="btn-secondary" href={`/verificar/${c.code}`}>Ver verificación</Link>
+                  <a className="btn-secondary" href={linkedInUrl(c, tenant.name, verifyLinks.get(c.code) ?? "")} target="_blank" rel="noreferrer">{t("Agregar a LinkedIn")}</a>
+                  <Link className="btn-secondary" href={`/verificar/${c.code}`}>{t("Ver verificación")}</Link>
                 </div>
               </li>
             );

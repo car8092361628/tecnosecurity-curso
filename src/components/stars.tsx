@@ -1,8 +1,11 @@
+import { getT } from "@/i18n/server";
+
 /** Estrellas de 0 a 5 (admite medias) con el número al lado. */
-export function Stars({ value, count, size = "text-sm" }: { value: number | null; count?: number; size?: string }) {
+export async function Stars({ value, count, size = "text-sm" }: { value: number | null; count?: number; size?: string }) {
+  const { t } = await getT();
   const v = value ?? 0;
   return (
-    <span className={`inline-flex items-center gap-1 ${size}`} aria-label={value ? `${v} de 5 estrellas` : "Sin reseñas"}>
+    <span className={`inline-flex items-center gap-1 ${size}`} aria-label={value ? t("{n} de 5 estrellas", { n: v }) : t("Sin reseñas")}>
       {value !== null && <strong className="text-amber-700">{v.toFixed(1)}</strong>}
       <span aria-hidden="true" className="tracking-tight">
         {[1, 2, 3, 4, 5].map((i) => (

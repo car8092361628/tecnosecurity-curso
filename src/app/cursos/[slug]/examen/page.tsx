@@ -1,3 +1,5 @@
+import { getT, pageMetadata } from "@/i18n/server";
+import { DATE_LOCALE } from "@/i18n/config";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -5,7 +7,7 @@ import { Countdown } from "./countdown";
 import { tenantCourses } from "@/lib/tenant-courses";
 import { startExam, submitExam } from "./actions";
 
-export const metadata = { title: "Examen" };
+export const generateMetadata = pageMetadata("Examen");
 
 type Attempt = { id: string; started_at: string; deadline: string; submitted_at: string | null; score: number | null; passed: boolean | null; certificate_code: string | null };
 type Question = { id: string; position: number; prompt: string; options: string[] };
@@ -13,6 +15,7 @@ type Question = { id: string; position: number; prompt: string; options: string[
 export default async function ExamPage({ params, searchParams }: PageProps<"/cursos/[slug]/examen">) {
   const { slug } = await params;
   const sp = await searchParams;
+  const { lang, t } = await getT();
   const { supabase, user, tenant } = await requireUser(`/cursos/${slug}/examen`);
 
   const { ids } = await tenantCourses(supabase, tenant.id);
@@ -55,8 +58,8 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
       return (
         <div className="mx-auto max-w-3xl space-y-4 px-4 py-10">
           {header}
-          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">No pudimos cargar las preguntas. Verifica tu inscripción o vuelve a intentar.</p>
-          <Link className="btn-secondary" href={`/cursos/${slug}/examen`}>Volver al examen</Link>
+          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{t("No pudimos cargar las preguntas. Verifica tu inscripción o vuelve a intentar.")}</p>
+          <Link className="btn-secondary" href={`/cursos/${slug}/examen`}>{t("Volver al examen")}</Link>
         </div>
       );
     }
@@ -69,7 +72,7 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
           <input type="hidden" name="attempt_id" value={attemptId} />
           {questions.map((q, i) => (
             <fieldset key={q.id} className="card">
-              <legend className="sr-only">Pregunta {i + 1}</legend>
+              <legend className="sr-only">{t("Pregunta {n}", { n: i + 1 })}</legend>
               <p className="font-semibold">{i + 1}. <span className="whitespace-pre-line">{q.prompt}</span></p>
               <div className="mt-3 space-y-2">
                 {q.options.map((opt, j) => (
@@ -82,8 +85,8 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
             </fieldset>
           ))}
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-slate-500">Revisa tus respuestas antes de entregar. Las preguntas sin responder cuentan como incorrectas.</p>
-            <button className="btn">Entregar examen</button>
+            <p className="text-sm text-slate-500">{t("Revisa tus respuestas antes de entregar. Las preguntas sin responder cuentan como incorrectas.")}</p>
+            <button className="btn">{t("Entregar examen")}</button>
           </div>
         </form>
       </div>
@@ -112,13 +115,13 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
 
       {result && (
         <div className={`rounded-2xl border-2 p-6 ${result.passed ? "border-brand-500 bg-brand-50" : "border-amber-400 bg-amber-50"}`}>
-          <p className="text-sm font-bold uppercase tracking-wide">{result.passed ? "¡Aprobaste!" : "No alcanzaste la nota mínima"}</p>
+          <p className="text-sm font-bold uppercase tracking-wide">{result.passed ? t("¡Aprobaste!") : t("No alcanzaste la nota mínima")}</p>
           <p className="mt-2 text-4xl font-extrabold">{result.score}%</p>
-          <p className="mt-1 text-sm text-slate-600">Nota mínima: {exam.pass_score}%</p>
+          <p className="mt-1 text-sm text-slate-600">{t("Nota mínima: {n}%", { n: exam.pass_score })}</p>
           {result.passed && result.certificate_code && (
             <div className="mt-4 flex flex-wrap gap-2">
-              <Link className="btn" href="/mi-cuenta">Ver mi certificado</Link>
-              <Link className="btn-secondary" href={`/verificar/${result.certificate_code}`}>Código {result.certificate_code}</Link>
+              <Link className="btn" href="/mi-cuenta">{t("Ver mi certificado")}</Link>
+              <Link className="btn-secondary" href={`/verificar/${result.certificate_code}`}>{t("Código {code}", { code: result.certificate_code })}</Link>
             </div>
           )}
         </div>
@@ -126,8 +129,8 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
 
       {!result && passed && (
         <div className="rounded-2xl border-2 border-brand-500 bg-brand-50 p-6">
-          <p className="font-bold">Ya aprobaste este examen con {passed.score}%.</p>
-          <Link className="btn mt-4" href="/mi-cuenta">Ver mi certificado</Link>
+          <p className="font-bold">{t("Ya aprobaste este examen con {n}%.", { n: passed.score ?? 0 })}</p>
+          <Link className="btn mt-4" href="/mi-cuenta">{t("Ver mi certificado")}</Link>
         </div>
       )}
 
@@ -135,26 +138,26 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
         <div className="card space-y-4">
           {exam.instructions && <p className="whitespace-pre-line text-slate-700">{exam.instructions}</p>}
           <ul className="grid gap-2 text-sm text-slate-700 sm:grid-cols-3">
-            <li className="rounded-lg bg-slate-50 p-3"><span className="block text-slate-500">Tiempo</span><strong>{exam.time_limit_minutes} minutos</strong></li>
-            <li className="rounded-lg bg-slate-50 p-3"><span className="block text-slate-500">Nota mínima</span><strong>{exam.pass_score}%</strong></li>
-            <li className="rounded-lg bg-slate-50 p-3"><span className="block text-slate-500">Intentos restantes</span><strong>{open ? "En curso" : `${left} de ${exam.max_attempts}`}</strong></li>
+            <li className="rounded-lg bg-slate-50 p-3"><span className="block text-slate-500">{t("Tiempo")}</span><strong>{t("{n} minutos", { n: exam.time_limit_minutes })}</strong></li>
+            <li className="rounded-lg bg-slate-50 p-3"><span className="block text-slate-500">{t("Nota mínima")}</span><strong>{exam.pass_score}%</strong></li>
+            <li className="rounded-lg bg-slate-50 p-3"><span className="block text-slate-500">{t("Intentos restantes")}</span><strong>{open ? t("En curso") : t("{n} de {total}", { n: left, total: exam.max_attempts })}</strong></li>
           </ul>
           {!enrolled ? (
-            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Necesitas una inscripción vigente para rendir o continuar el examen. <Link className="font-semibold underline" href={`/cursos/${slug}`}>Ir al curso</Link></p>
+            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{t("Necesitas una inscripción vigente para rendir o continuar el examen.")} <Link className="font-semibold underline" href={`/cursos/${slug}`}>{t("Ir al curso")}</Link></p>
           ) : open ? (
-            <Link className="btn" href={`/cursos/${slug}/examen?intento=${open.id}`}>Continuar examen</Link>
+            <Link className="btn" href={`/cursos/${slug}/examen?intento=${open.id}`}>{t("Continuar examen")}</Link>
           ) : lessonsMissing > 0 ? (
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-              Te faltan {lessonsMissing} {lessonsMissing === 1 ? "lección" : "lecciones"} por ver antes de rendir el examen. <Link className="font-semibold underline" href={`/cursos/${slug}`}>Ir al curso</Link>
+              {t(lessonsMissing === 1 ? "Te falta {n} lección por ver antes de rendir el examen." : "Te faltan {n} lecciones por ver antes de rendir el examen.", { n: lessonsMissing })} <Link className="font-semibold underline" href={`/cursos/${slug}`}>{t("Ir al curso")}</Link>
             </p>
           ) : left === 0 ? (
-            <p className="rounded-lg bg-slate-100 p-3 text-sm text-slate-700">Ya usaste todos tus intentos. Si necesitas otra oportunidad, escribe al administrador del curso.</p>
+            <p className="rounded-lg bg-slate-100 p-3 text-sm text-slate-700">{t("Ya usaste todos tus intentos. Si necesitas otra oportunidad, escribe al administrador del curso.")}</p>
           ) : (
             <form action={startExam}>
               <input type="hidden" name="slug" value={slug} />
               <input type="hidden" name="exam_id" value={exam.id} />
-              <p className="mb-3 text-sm text-slate-500">Al pulsar el botón empieza a correr el tiempo y se usa un intento. Si se acaba el tiempo, el examen se entrega solo.</p>
-              <button className="btn">Comenzar examen</button>
+              <p className="mb-3 text-sm text-slate-500">{t("Al pulsar el botón empieza a correr el tiempo y se usa un intento. Si se acaba el tiempo, el examen se entrega solo.")}</p>
+              <button className="btn">{t("Comenzar examen")}</button>
             </form>
           )}
         </div>
@@ -162,10 +165,10 @@ export default async function ExamPage({ params, searchParams }: PageProps<"/cur
 
       {attempts.some((a) => a.submitted_at) && (
         <section>
-          <h2 className="font-bold">Tus intentos</h2>
+          <h2 className="font-bold">{t("Tus intentos")}</h2>
           <ul className="mt-2 space-y-1 text-sm text-slate-600">
             {attempts.filter((a) => a.submitted_at).map((a) => (
-              <li key={a.id}>{new Date(a.started_at).toLocaleString("es")}: {a.score}% · {a.passed ? "Aprobado" : "No aprobado"}</li>
+              <li key={a.id}>{new Date(a.started_at).toLocaleString(DATE_LOCALE[lang])}: {a.score}% · {a.passed ? t("Aprobado") : t("No aprobado")}</li>
             ))}
           </ul>
         </section>
