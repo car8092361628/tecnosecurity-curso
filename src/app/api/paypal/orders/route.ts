@@ -1,26 +1,33 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createPayPalOrder, isPayPalConfigured } from "@/lib/paypal";
+import { applyCoupon, findCoupon } from "@/lib/coupons";
+import { saleContext } from "@/lib/course-sale";
 
-/** Crea la orden de PayPal. El precio sale de la base de datos, nunca del navegador. */
+/** Crea la orden de PayPal. El precio (y el descuento del cupón) sale de la base de datos, nunca del navegador. */
 export async function POST(request: Request) {
   if (!isPayPalConfigured()) return NextResponse.json({ error: "Los pagos todavía no están configurados." }, { status: 503 });
-  const { supabase, user, tenant } = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Inicia sesión para comprar." }, { status: 401 });
-  const body = (await request.json().catch(() => ({}))) as { courseId?: string };
-  const { data: course } = await supabase
-    .from("courses")
-    .select("id, title, price_cents, currency, published, tenant_id")
-    .eq("id", String(body.courseId ?? ""))
-    .eq("tenant_id", tenant.id)
-    .maybeSingle();
-  if (!course || !course.published || course.price_cents <= 0) return NextResponse.json({ error: "Este curso no está a la venta." }, { status: 400 });
-  const { data: enrolled } = await supabase.from("enrollments").select("course_id").eq("course_id", course.id).eq("user_id", user.id).maybeSingle();
-  if (enrolled) return NextResponse.json({ error: "Ya estás inscrito en este curso." }, { status: 409 });
+  const body = (await request.json().catch(() => ({}))) as { courseId?: string; couponCode?: string };
+  const ctx = await saleContext(body.courseId);
+  if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
+  const { user, tenant, course } = ctx;
+  const admin = createAdminClient();
+
+  let amountCents = course.price_cents;
+  let couponId: string | null = null;
+  let discountCents = 0;
+  if (body.couponCode) {
+    const found = await findCoupon(admin, tenant.id, course.id, body.couponCode);
+    if ("error" in found) return NextResponse.json({ error: found.error }, { status: 400 });
+    const applied = applyCoupon(course.price_cents, found.coupon);
+    if (applied.finalCents === 0) return NextResponse.json({ error: "Con este cupón el curso es gratis: usa el botón de inscripción gratis." }, { status: 400 });
+    amountCents = applied.finalCents;
+    discountCents = applied.discountCents;
+    couponId = found.coupon.id;
+  }
 
   const { ok, data, status } = await createPayPalOrder({
-    amountCents: course.price_cents,
+    amountCents,
     currency: course.currency,
     description: course.title,
     customId: `${user.id}:${course.id}`,
@@ -30,14 +37,15 @@ export async function POST(request: Request) {
     console.error("PayPal create order failed", status, data);
     return NextResponse.json({ error: "PayPal no respondió. Intenta de nuevo en un momento." }, { status: 502 });
   }
-  const { error } = await createAdminClient().from("payments").insert({
+  const { error } = await admin.from("payments").insert({
     tenant_id: course.tenant_id,
     course_id: course.id,
     course_title: course.title,
     user_id: user.id,
     provider_order_id: data.id,
-    amount_cents: course.price_cents,
+    amount_cents: amountCents,
     currency: course.currency,
+    ...(couponId ? { coupon_id: couponId, list_price_cents: course.price_cents, discount_cents: discountCents } : {}),
   });
   if (error) {
     console.error("payments insert failed", error.message);

@@ -32,7 +32,7 @@ function loadSdk(clientId: string) {
 }
 
 /** Botones de PayPal (incluye "Tarjeta de débito o crédito"). El servidor crea y confirma la orden. */
-export function PayPalCheckout({ courseId, clientId }: { courseId: string; clientId: string }) {
+export function PayPalCheckout({ courseId, clientId, couponCode }: { courseId: string; clientId: string; couponCode?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const [message, setMessage] = useState("");
@@ -48,7 +48,7 @@ export function PayPalCheckout({ courseId, clientId }: { courseId: string; clien
           style: { layout: "vertical", shape: "rect", label: "pay" },
           createOrder: async () => {
             setMessage("");
-            const res = await fetch("/api/paypal/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseId }) });
+            const res = await fetch("/api/paypal/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseId, couponCode }) });
             const data = (await res.json()) as { id?: string; error?: string };
             if (!res.ok || !data.id) {
               setMessage(data.error ?? "No se pudo iniciar el pago.");
@@ -78,7 +78,7 @@ export function PayPalCheckout({ courseId, clientId }: { courseId: string; clien
       cancelled = true;
       buttons?.close?.();
     };
-  }, [clientId, courseId, router]);
+  }, [clientId, courseId, couponCode, router]);
 
   return (
     <div className="rounded-xl bg-white p-3 text-slate-800">

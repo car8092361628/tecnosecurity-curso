@@ -115,7 +115,7 @@ export async function fulfillPayment(admin: SupabaseClient, payment: PaymentRow,
   const instructorId = course?.instructor_id ?? null;
   const share = instructorId ? (tenant?.instructor_share ?? 70) : 0;
   const instructorCents = Math.floor((payment.amount_cents * share) / 100);
-  const { error } = await admin
+  const { data: updated, error } = await admin
     .from("payments")
     .update({
       status: "completed",
@@ -127,8 +127,15 @@ export async function fulfillPayment(admin: SupabaseClient, payment: PaymentRow,
       completed_at: new Date().toISOString(),
     })
     .eq("id", payment.id)
-    .neq("status", "completed");
+    .neq("status", "completed")
+    .select("id");
   if (error) return { ok: false as const, reason: "db" };
+  // El cupón cuenta como usado solo cuando el pago se confirma (y una sola vez por pago).
+  // Consulta aparte: si aún no se ejecutó cupones.sql, falla sin afectar el pago.
+  if (updated?.length) {
+    const { data: withCoupon } = await admin.from("payments").select("coupon_id").eq("id", payment.id).maybeSingle();
+    if (withCoupon?.coupon_id) await admin.rpc("redeem_coupon", { p_coupon: withCoupon.coupon_id });
+  }
   if (payment.user_id && payment.course_id) {
     await admin
       .from("enrollments")
