@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isLang } from "@/i18n/config";
 import { getCurrentUser } from "@/lib/auth";
 import { BATCH_ITEMS, itemChars, itemKey, itemStatus, loadSourceItems, loadTranslationRows, sourceLang } from "@/lib/course-translations";
+import { mfaState } from "@/lib/mfa";
 import { isAiConfigured, translateItems, TranslationError } from "@/lib/translate-ai";
 
 // Una lección larga puede tardar un par de minutos.
@@ -15,6 +16,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { courseId?: unknown; lang?: unknown; items?: unknown };
   const { supabase, user, tenant } = await getCurrentUser();
   if (!user) return fail("Inicia sesión de nuevo.", 401);
+  if ((await mfaState(supabase)).current !== "aal2") return fail("Escribe el código de tu app autenticadora y vuelve a intentar.", 403);
   const courseId = String(body.courseId ?? "");
   const [{ data: course }, { data: canEdit }] = await Promise.all([
     supabase.from("courses").select("id, language").eq("id", courseId).eq("tenant_id", tenant.id).maybeSingle(),

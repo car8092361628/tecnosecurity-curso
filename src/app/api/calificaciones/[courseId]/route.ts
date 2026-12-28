@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { mfaState } from "@/lib/mfa";
 import { toCsv } from "@/lib/csv";
 import { assignmentAverage, loadGradebook } from "@/lib/gradebook";
 
@@ -7,6 +8,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/calificacio
   const { courseId } = await ctx.params;
   const { supabase, user } = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Inicia sesión" }, { status: 401 });
+  if ((await mfaState(supabase)).current !== "aal2") return NextResponse.json({ error: "Escribe el código de tu app autenticadora" }, { status: 403 });
   const { data: canEdit } = await supabase.rpc("can_edit_course", { p_course: courseId });
   if (!canEdit) return NextResponse.json({ error: "Sin permiso" }, { status: 403 });
   const [{ rows, tasks }, { data: course }] = await Promise.all([

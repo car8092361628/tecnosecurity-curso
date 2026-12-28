@@ -1,6 +1,8 @@
 -- SOLO base de pruebas desechable con el esquema completo e idiomas-cursos.sql aplicado.
 -- Quién ve y edita las traducciones de un curso. Todo queda dentro de ROLLBACK.
 BEGIN;
+-- Sesiones con segundo factor (04_correo_verificado_y_mfa.sql lo exige para gestionar).
+SELECT set_config('request.jwt.claims','{"aal":"aal2"}',true);
 INSERT INTO public.tenants(id,slug,name,open_signup) VALUES
  ('ad100000-0000-0000-0000-000000000001','idi-uno','Uno',true),('ad100000-0000-0000-0000-000000000002','idi-dos','Dos',true);
 INSERT INTO auth.users(id,email) VALUES

@@ -2,6 +2,8 @@
 
 import { getT } from "@/i18n/server";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { cleanCode, mfaState } from "@/lib/mfa";
 import { createClient } from "@/lib/supabase/server";
 import { currentOrigin, getTenant } from "@/lib/tenant";
 
@@ -19,7 +21,46 @@ export async function signIn(formData: FormData) {
     password: String(formData.get("password") ?? ""),
   });
   if (error) redirect(`/login?error=${encodeURIComponent(t("Correo o contraseña incorrectos."))}&next=${encodeURIComponent(next)}`);
+  // Segundo paso: quien activó la app autenticadora escribe su código.
+  if ((await mfaState(supabase)).needsCode) redirect(`/mfa?next=${encodeURIComponent(next)}`);
   redirect(next);
+}
+
+/** Correo que espera su código de confirmación (cookie privada; no va en la dirección de la página). */
+const CONFIRM_COOKIE = "ts_confirmar";
+
+async function rememberConfirmEmail(email: string) {
+  (await cookies()).set(CONFIRM_COOKIE, email, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 });
+}
+
+export async function pendingConfirmEmail() {
+  return (await cookies()).get(CONFIRM_COOKIE)?.value ?? "";
+}
+
+/** Confirma la cuenta nueva con el código de 6 dígitos que llegó al correo. */
+export async function confirmEmailCode(formData: FormData) {
+  const next = safeNext(formData.get("next"));
+  const email = await pendingConfirmEmail();
+  const token = cleanCode(formData.get("code"));
+  const back = (msg: string) => redirect(`/confirmar-correo?next=${encodeURIComponent(next)}&error=${encodeURIComponent(msg)}`);
+  if (!email) redirect(`/login?next=${encodeURIComponent(next)}`);
+  if (token.length < 6) back("Escribe el código completo que te llegó al correo.");
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+  if (error) back("El código no es correcto o ya venció. Revisa el último correo o pide uno nuevo.");
+  (await cookies()).delete(CONFIRM_COOKIE);
+  redirect(next);
+}
+
+/** Vuelve a enviar el código. Supabase limita cuántas veces se puede pedir seguido. */
+export async function resendEmailCode(formData: FormData) {
+  const next = safeNext(formData.get("next"));
+  const email = await pendingConfirmEmail();
+  if (!email) redirect(`/login?next=${encodeURIComponent(next)}`);
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${await currentOrigin()}/login?next=${encodeURIComponent(next)}` } });
+  const q = error ? `error=${encodeURIComponent("Espere un minuto antes de pedir otro código.")}` : "enviado=1";
+  redirect(`/confirmar-correo?next=${encodeURIComponent(next)}&${q}`);
 }
 
 export async function signUp(formData: FormData) {
@@ -47,12 +88,19 @@ export async function signUp(formData: FormData) {
       emailRedirectTo: `${await currentOrigin()}/login?next=${encodeURIComponent(next)}`,
     },
   });
-  if (error) redirect(`/login?mode=registro&role=${encodeURIComponent(role)}&error=${encodeURIComponent(error.message)}`);
+  if (error) {
+    // Los límites de envío de Supabase llegan en inglés: los explicamos.
+    const msg = /rate limit/i.test(error.message)
+      ? "Se enviaron demasiados correos en poco tiempo. Espera unos minutos e inténtalo de nuevo."
+      : /security purposes/i.test(error.message)
+        ? "Espera un minuto antes de intentarlo de nuevo."
+        : error.message;
+    redirect(`/login?mode=registro&role=${encodeURIComponent(role)}&error=${encodeURIComponent(msg)}`);
+  }
   if (!data.session) {
-    const info = next.startsWith("/registro/")
-      ? t("Revisa tu correo para confirmar la cuenta. Luego entra y completa tu solicitud.")
-      : t("Revisa tu correo para confirmar la cuenta y luego entra.");
-    redirect(`/login?info=${encodeURIComponent(info)}&next=${encodeURIComponent(next)}`);
+    // La cuenta queda pendiente hasta escribir el código que llegó al correo (o abrir el enlace).
+    await rememberConfirmEmail(String(formData.get("email") ?? "").trim());
+    redirect(`/confirmar-correo?next=${encodeURIComponent(next)}`);
   }
   redirect(next);
 }
