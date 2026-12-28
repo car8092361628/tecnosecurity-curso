@@ -32,7 +32,7 @@ export default async function StudentsAdmin({ searchParams }: PageProps<"/admin/
         {sp.importados !== undefined && (
           <p className="mt-3 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">
             Listo: {String(sp.importados)} personas agregadas y {String(sp.invitados)} invitadas.
-            {Number(sp.invitados) > 0 && " Las invitadas entran solas cuando se registren con ese correo."}
+            {Number(sp.invitados) > 0 && " Quienes ya tienen cuenta verán la invitación en Mi cuenta y deben aceptarla; quienes no, entran al crear su cuenta con ese correo desde el sitio de tu empresa."}
           </p>
         )}
         {typeof sp.malos === "string" && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Estos correos no son válidos y se saltaron: {sp.malos}</p>}

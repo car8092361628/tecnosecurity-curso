@@ -85,7 +85,7 @@ export default async function TenantSettings({ searchParams }: PageProps<"/admin
             </select>
           </div>
           <button className="btn">Asignar</button>
-          <p className="w-full text-xs text-slate-500">La persona debe tener cuenta en este sitio. Para sumar alumnos usa Alumnos (inscripción directa, CSV o invitación).</p>
+          <p className="w-full text-xs text-slate-500">La persona debe ser miembro de tu empresa: invítala primero desde Alumnos y, cuando acepte la invitación, asígnale el rol aquí.</p>
         </form>
       </section>
 

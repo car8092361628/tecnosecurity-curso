@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getTenant } from "@/lib/tenant";
+import { DEFAULT_TENANT_SLUG, getTenant } from "@/lib/tenant";
 
 export type Profile = {
   id: string;
@@ -18,17 +18,20 @@ export const getCurrentUser = cache(async () => {
     data: { user },
   } = await supabase.auth.getUser();
   const tenant = await getTenant();
-  if (!user) return { supabase, tenant, user: null, profile: null as Profile | null, role: null as Role, isTenantAdmin: false };
+  if (!user) return { supabase, tenant, user: null, profile: null as Profile | null, role: null as Role, isTenantAdmin: false, isMember: false };
 
   const [{ data: profile }, { data: membership }] = await Promise.all([
     supabase.from("profiles").select("id, first_name, last_name, is_super_admin").eq("id", user.id).maybeSingle<Profile>(),
     supabase.from("memberships").select("role").eq("user_id", user.id).eq("tenant_id", tenant.id).maybeSingle<{ role: "admin" | "instructor" | "student" }>(),
   ]);
-  // Quien ya tiene cuenta y entra al sitio de otra empresa queda inscrito como alumno de ella.
-  if (!membership && tenant.id && !profile?.is_super_admin) await supabase.rpc("join_tenant", { p_tenant: tenant.id });
-  const role: Role = membership?.role ?? (tenant.id ? "student" : null);
+  // Solo la academia pública tiene registro libre: quien entra con su cuenta queda como alumno.
+  // Las demás empresas son por invitación (ver InvitationBar y Mi cuenta).
+  const openSignup = tenant.slug === DEFAULT_TENANT_SLUG;
+  if (!membership && tenant.id && openSignup && !profile?.is_super_admin) await supabase.rpc("join_tenant", { p_tenant: tenant.id });
+  const isMember = Boolean(membership) || (Boolean(tenant.id) && openSignup);
+  const role: Role = membership?.role ?? (isMember ? "student" : null);
   const isTenantAdmin = role === "admin" || Boolean(profile?.is_super_admin);
-  return { supabase, tenant, user, profile, role, isTenantAdmin };
+  return { supabase, tenant, user, profile, role, isTenantAdmin, isMember };
 });
 
 export async function requireUser(next = "/") {
