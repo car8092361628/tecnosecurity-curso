@@ -68,7 +68,7 @@ jobs:
 
       - name: Pruebas de seguridad de la base
         run: |
-          for t in supabase/tests/0*.sql; do
+          for t in supabase/tests/[0-9]*.sql; do
             echo "== $t"
             psql -v ON_ERROR_STOP=1 -q -f "$t"
           done
