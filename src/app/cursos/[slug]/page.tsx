@@ -12,6 +12,7 @@ import { toEmbedUrl } from "@/lib/video";
 import { formatMinutes, KIND_ICON, KIND_LABEL, orderCurriculum, type SyllabusRow } from "@/lib/curriculum";
 import { enroll, saveReview, deleteReview } from "./actions";
 import { CourseCheckout } from "@/components/course-checkout";
+import { AddToCart } from "@/components/add-to-cart";
 import { formatPrice, isPayPalConfigured } from "@/lib/paypal";
 import { DEFAULT_TENANT_SLUG } from "@/lib/tenant";
 import { tenantCourses } from "@/lib/tenant-courses";
@@ -174,7 +175,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
             ) : enrolled || !course.published ? (
               startHref && <Link href={startHref} className="btn-light">{done.size ? t("Continuar") : t("Empezar curso")}</Link>
             ) : course.price_cents > 0 ? (
-              <CourseCheckout courseId={course.id} clientId={paypalClientId} paypalLocale={await getPayPalLocale()} priceLabel={formatPrice(course.price_cents, course.currency, lang)} />
+              <CourseCheckout courseIds={[course.id]} clientId={paypalClientId} paypalLocale={await getPayPalLocale()} priceLabel={formatPrice(course.price_cents, course.currency, lang)} />
             ) : (
               <form action={enroll}>
                 <input type="hidden" name="slug" value={slug} />
@@ -182,6 +183,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
               </form>
             )}
           </div>
+          {!enrolled && course.published && course.price_cents > 0 && <AddToCart courseId={course.id} />}
           {msg && <p className="mt-4 inline-block rounded bg-white/15 px-3 py-1 text-sm">{String(msg)}</p>}
         </div>
       </section>

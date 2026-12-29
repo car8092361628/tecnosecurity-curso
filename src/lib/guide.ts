@@ -44,7 +44,7 @@ export const GUIDE: Record<GuideRole, GuideTrack> = {
         title: "Estudiar",
         steps: [
           { id: "catalogo", title: "Busque un curso", body: "En Cursos están todos los cursos publicados. Abra uno para ver el temario, el instructor y el precio.", href: "/cursos", link: "Ver cursos" },
-          { id: "inscribirse", title: "Inscríbase o compre", body: "Los cursos gratis se abren con un clic. Los de pago se compran con PayPal o tarjeta. Si tiene un cupón, escríbalo antes de pagar.", href: "/cursos", link: "Ver cursos" },
+          { id: "inscribirse", title: "Inscríbase o compre", body: "Los cursos gratis se abren con un clic. Los de pago se compran con PayPal o tarjeta, uno a uno o varios juntos en el carrito. Si tiene un cupón, escríbalo antes de pagar.", href: "/cursos", link: "Ver cursos" },
           { id: "lecciones", title: "Avance lección por lección", body: "Dentro del curso verá las secciones y lecciones. Marque cada lección como completada para que su avance quede guardado.", href: "/mi-cuenta", link: "Mis cursos" },
           { id: "calendario", title: "No se pierda las clases en vivo", body: "En Calendario aparecen las clases en vivo y las fechas de entrega de sus cursos.", href: "/calendario", link: "Abrir calendario" },
         ],

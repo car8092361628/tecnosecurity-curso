@@ -24,3 +24,4 @@ certificado-empresa
 05_pagos_y_datos_publicos
 06_revision_auditoria_y_archivos
 07_limite_de_visitas
+09_carrito

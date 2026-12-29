@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdmin, requireSuperAdmin } from "@/lib/auth";
+import { isPayPalConfigured, refundCapture, syncOrder } from "@/lib/paypal";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const back = (msg: string, ok = false) => redirect(`/admin/ventas?${ok ? "ok" : "error"}=${encodeURIComponent(msg)}`);
 
@@ -33,4 +35,50 @@ export async function deletePayout(formData: FormData) {
   await supabase.from("payouts").delete().eq("id", String(formData.get("id") ?? "")).eq("tenant_id", tenant.id);
   revalidatePath("/admin/ventas");
   back("Registro borrado.", true);
+}
+
+/**
+ * Devuelve por PayPal lo pagado por un curso (también si se compró junto con otros) y quita la inscripción.
+ * El dinero sale de la cuenta PayPal de la plataforma, por eso solo puede hacerlo el administrador general.
+ */
+export async function refundSale(formData: FormData) {
+  const { tenant } = await requireSuperAdmin();
+  if (!isPayPalConfigured()) back("Los pagos todavía no están configurados.");
+  const admin = createAdminClient();
+  const load = () =>
+    admin
+      .from("payments")
+      .select("id, course_title, status, amount_cents, refunded_cents, currency, provider_order_id, provider_capture_id")
+      .eq("id", String(formData.get("id") ?? ""))
+      .eq("tenant_id", tenant.id)
+      .eq("provider", "paypal")
+      .maybeSingle();
+  let message = "No se pudo completar la devolución. Revisa la venta en PayPal antes de intentarlo otra vez.";
+  let ok = false;
+  try {
+    const { data: found } = await load();
+    if (found) {
+      // Primero se pone al día: quizá ya se devolvió desde PayPal.
+      await syncOrder(admin, found.provider_order_id);
+      const { data: sale } = await load();
+      const left = sale ? sale.amount_cents - sale.refunded_cents : 0;
+      if (sale?.status !== "completed" || !sale.provider_capture_id || left <= 0) message = "Esta venta no tiene nada por devolver.";
+      else {
+        const res = await refundCapture(sale.provider_capture_id, { paymentId: sale.id, amountCents: left, currency: sale.currency });
+        if (!res.ok || !res.data.id) console.error("paypal refund failed", sale.id, res.status, res.data);
+        else if (res.data.status === "COMPLETED") {
+          await syncOrder(admin, sale.provider_order_id, { id: res.data.id, status: "COMPLETED", amount: { currency_code: sale.currency, value: (left / 100).toFixed(2) }, custom_id: sale.id });
+          ok = true;
+          message = `Devolución hecha: «${sale.course_title}». El alumno ya no tiene acceso a ese curso.`;
+        } else {
+          ok = true;
+          message = "PayPal recibió la devolución y la está procesando. La venta se actualizará sola cuando termine.";
+        }
+      }
+    }
+  } catch (e) {
+    console.error("refund failed", e instanceof Error ? e.message : e);
+  }
+  revalidatePath("/admin/ventas");
+  back(message, ok);
 }

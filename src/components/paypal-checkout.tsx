@@ -39,12 +39,14 @@ function loadSdk(clientId: string, locale: string) {
 }
 
 /** Botones de PayPal (incluye "Tarjeta de débito o crédito"). El servidor crea y confirma la orden. */
-export function PayPalCheckout({ courseId, clientId, locale, couponCode }: { courseId: string; clientId: string; locale: string; couponCode?: string }) {
+export function PayPalCheckout({ courseIds, clientId, locale, couponCode }: { courseIds: string[]; clientId: string; locale: string; couponCode?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const { t } = useT();
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  // La lista llega nueva en cada actualización de la página; como texto, los botones solo se rehacen si cambia.
+  const ids = courseIds.join(".");
 
   useEffect(() => {
     let buttons: PayPalButtons | null = null;
@@ -56,7 +58,7 @@ export function PayPalCheckout({ courseId, clientId, locale, couponCode }: { cou
           style: { layout: "vertical", shape: "rect", label: "pay" },
           createOrder: async () => {
             setMessage("");
-            const res = await fetch("/api/paypal/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseId, couponCode }) });
+            const res = await fetch("/api/paypal/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseIds: ids.split("."), couponCode }) });
             const data = (await res.json()) as { id?: string; error?: string };
             if (!res.ok || !data.id) {
               setMessage(data.error ?? t("No se pudo iniciar el pago."));
@@ -86,7 +88,7 @@ export function PayPalCheckout({ courseId, clientId, locale, couponCode }: { cou
       cancelled = true;
       buttons?.close?.();
     };
-  }, [clientId, courseId, couponCode, router, locale, t]);
+  }, [clientId, ids, couponCode, router, locale, t]);
 
   return (
     <div className="rounded-xl bg-white p-3 text-slate-800">
