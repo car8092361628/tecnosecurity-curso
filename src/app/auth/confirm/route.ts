@@ -2,6 +2,7 @@ import { getT } from "@/i18n/server";
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { safePath } from "@/lib/safe-path";
 import { namesFromMetadata } from "@/lib/oauth";
 
 /**
@@ -11,8 +12,7 @@ import { namesFromMetadata } from "@/lib/oauth";
 export async function GET(request: NextRequest) {
   const { t } = await getT();
   const url = request.nextUrl;
-  const rawNext = url.searchParams.get("next") ?? "/";
-  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
+  const next = safePath(url.searchParams.get("next"));
   const code = url.searchParams.get("code");
   const tokenHash = url.searchParams.get("token_hash");
   const type = url.searchParams.get("type") as EmailOtpType | null;

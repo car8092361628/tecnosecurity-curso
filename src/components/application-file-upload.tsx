@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
+import { fileLooksRight } from "@/lib/file-check";
 import { addApplicationFile } from "@/app/registro/actions";
 import { BUCKET, type FileKind } from "@/lib/registro";
 
@@ -22,6 +23,10 @@ export function ApplicationFileUpload({ applicationId, kind }: { applicationId: 
     if (!file) return;
     if (file.size > (isVideo ? VIDEO_MAX : DOC_MAX)) {
       setError(isVideo ? "El video pesa más de 50 MB." : "El archivo pesa más de 5 MB.");
+      return;
+    }
+    if (!(await fileLooksRight(file))) {
+      setError("El contenido del archivo no corresponde a su tipo. Prueba con otro.");
       return;
     }
     setBusy(true);

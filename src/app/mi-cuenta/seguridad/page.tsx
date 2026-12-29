@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { safePath, verifiedTotp } from "@/lib/mfa";
+import { verifiedTotp } from "@/lib/mfa";
+import { safePath } from "@/lib/safe-path";
 import { removeTotp } from "@/app/mfa/actions";
 import { TotpEnroll } from "@/components/totp-enroll";
 

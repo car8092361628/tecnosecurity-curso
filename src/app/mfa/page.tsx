@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { mfaState, safePath } from "@/lib/mfa";
+import { mfaState } from "@/lib/mfa";
+import { safePath } from "@/lib/safe-path";
 import { signOut } from "../login/actions";
 import { verifyMfa } from "./actions";
 

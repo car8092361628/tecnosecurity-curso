@@ -70,10 +70,10 @@ export function BrandingEditor({
     e.target.value = "";
     if (!file) return;
     if (file.size > 1024 * 1024) return setError("El logo pesa más de 1 MB.");
-    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type)) return setError("Usa una imagen PNG, JPG, WebP o SVG.");
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setError("Usa una imagen PNG, JPG o WebP.");
     setBusy(true);
     setError("");
-    const ext = file.type === "image/svg+xml" ? "svg" : file.type.split("/")[1].replace("jpeg", "jpg");
+    const ext = file.type.split("/")[1].replace("jpeg", "jpg");
     const path = `${tenantId}/logo-${crypto.randomUUID().slice(0, 8)}.${ext}`;
     const supabase = createBrowserSupabase();
     const { error: upErr } = await supabase.storage.from("tenant-logos").upload(path, file, { contentType: file.type, upsert: true });
@@ -101,11 +101,11 @@ export function BrandingEditor({
             </div>
             <label className="btn-secondary cursor-pointer text-sm">
               {busy ? "Subiendo…" : logo ? "Cambiar logo" : "Subir logo"}
-              <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={onLogo} disabled={busy} />
+              <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={onLogo} disabled={busy} />
             </label>
             {logo && <button type="button" className="text-sm text-red-600 hover:underline" onClick={() => setLogo("")}>Quitar</button>}
           </div>
-          <p className="mt-1 text-xs text-slate-500">PNG, JPG, WebP o SVG, máximo 1 MB. Mejor cuadrado y con fondo transparente. Se ve en el encabezado y en los certificados.</p>
+          <p className="mt-1 text-xs text-slate-500">PNG, JPG o WebP, máximo 1 MB. Mejor cuadrado y con fondo transparente. Se ve en el encabezado y en los certificados.</p>
           {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
           <input type="hidden" name="logo_url" value={logo} />
         </div>

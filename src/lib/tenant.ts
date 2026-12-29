@@ -138,13 +138,11 @@ export async function publicVerifyUrl(tenant: Pick<Tenant, "id" | "slug">, code:
 
 export type TenantIdentity = { legal_name: string; id_type: string; id_number: string };
 
-/** Razón social y documento de la empresa (vacío si aún no se cargan o falta el SQL). */
-export async function tenantIdentity(tenantId: string): Promise<TenantIdentity | null> {
+/** Razón social y documento de la empresa que emitió un certificado (vacío si aún no se cargan). */
+export async function certificateIssuer(tenantId: string, code: string): Promise<TenantIdentity | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from("tenants")
-    .select("legal_name, id_type, id_number")
-    .eq("id", tenantId)
+    .rpc("certificate_issuer", { p_code: code, p_tenant: tenantId })
     .maybeSingle<TenantIdentity>();
   if (error || !data || !data.id_number) return null;
   return data;

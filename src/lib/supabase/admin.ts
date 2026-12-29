@@ -6,7 +6,7 @@ export function isAdminClientConfigured() {
 
 /**
  * Cliente con la clave service_role: salta la seguridad por filas.
- * Úsalo SOLO en el servidor y solo para registrar pagos ya verificados con PayPal.
+ * Úsalo SOLO en el servidor y solo para registrar pagos (de PayPal ya verificados, o transferencias tras requireAdmin).
  */
 export function createAdminClient() {
   if (typeof window !== "undefined") throw new Error("createAdminClient solo se usa en el servidor");

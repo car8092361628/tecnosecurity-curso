@@ -3,6 +3,7 @@
 import { useT } from "@/components/i18n-provider";
 import { useState } from "react";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
+import { fileLooksRight } from "@/lib/file-check";
 
 const MAX_BYTES = 50 * 1024 * 1024;
 const ACCEPT = ".mp4,.webm,.mp3,.pdf,.zip,.png,.jpg,.jpeg,.webp,.txt,.docx,.xlsx,.pptx";
@@ -39,6 +40,11 @@ export function FileUpload({
     if (file.size > MAX_BYTES) {
       setStatus("error");
       setError(t("El archivo pesa más de 50 MB. Para videos largos usa un enlace de YouTube o Vimeo."));
+      return;
+    }
+    if (!(await fileLooksRight(file))) {
+      setStatus("error");
+      setError(t("Ese tipo de archivo no está permitido."));
       return;
     }
     setStatus("uploading");

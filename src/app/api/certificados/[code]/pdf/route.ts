@@ -2,7 +2,7 @@ import { getT } from "@/i18n/server";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { certificateStatus, normalizeCode, normalizeName } from "@/lib/certificates";
 import { renderCertificatePdf } from "@/lib/pdf";
-import { currentOrigin, getTenant, identityLabel, publicVerifyUrl, tenantIdentity } from "@/lib/tenant";
+import { certificateIssuer, currentOrigin, getTenant, identityLabel, publicVerifyUrl } from "@/lib/tenant";
 
 // Descarga del PDF: requiere el código y el primer apellido (como protección básica).
 export async function GET(request: Request, ctx: RouteContext<"/api/certificados/[code]/pdf">) {
@@ -23,7 +23,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/certificados
     return new Response(t("Este certificado fue revocado."), { status: 410 });
   }
 
-  const bytes = await renderCertificatePdf(cert, tenant, await currentOrigin(), await publicVerifyUrl(tenant, cert.code), identityLabel(await tenantIdentity(tenant.id), true));
+  const bytes = await renderCertificatePdf(cert, tenant, await currentOrigin(), await publicVerifyUrl(tenant, cert.code), identityLabel(await certificateIssuer(tenant.id, cert.code), true));
   return new Response(Buffer.from(bytes), {
     headers: {
       "Content-Type": "application/pdf",

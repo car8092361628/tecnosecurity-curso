@@ -1,7 +1,6 @@
 "use client";
 
 import { useT } from "@/components/i18n-provider";
-import { LOCALE_TAG, type Lang } from "@/i18n/config";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -20,12 +19,18 @@ declare global {
 }
 
 let sdkPromise: Promise<PayPalSDK> | null = null;
-function loadSdk(clientId: string, lang: Lang) {
+function loadSdk(clientId: string, locale: string) {
   if (window.paypal) return Promise.resolve(window.paypal);
   sdkPromise ??= new Promise((resolve, reject) => {
     const s = document.createElement("script");
-    s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture&components=buttons&locale=${LOCALE_TAG[lang]}`;
+    s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture&components=buttons&locale=${locale}`;
     s.async = true;
+    // PayPal reutiliza el código de un solo uso de la página para sus propios scripts (ver src/lib/csp.ts).
+    const nonce = document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce;
+    if (nonce) {
+      s.nonce = nonce;
+      s.setAttribute("data-csp-nonce", nonce);
+    }
     s.onload = () => (window.paypal ? resolve(window.paypal) : reject(new Error("PayPal no cargó")));
     s.onerror = () => { sdkPromise = null; reject(new Error("PayPal no cargó")); };
     document.head.appendChild(s);
@@ -34,24 +39,26 @@ function loadSdk(clientId: string, lang: Lang) {
 }
 
 /** Botones de PayPal (incluye "Tarjeta de débito o crédito"). El servidor crea y confirma la orden. */
-export function PayPalCheckout({ courseId, clientId, couponCode }: { courseId: string; clientId: string; couponCode?: string }) {
+export function PayPalCheckout({ courseIds, clientId, locale, couponCode }: { courseIds: string[]; clientId: string; locale: string; couponCode?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { lang, t } = useT();
+  const { t } = useT();
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  // La lista llega nueva en cada actualización de la página; como texto, los botones solo se rehacen si cambia.
+  const ids = courseIds.join(".");
 
   useEffect(() => {
     let buttons: PayPalButtons | null = null;
     let cancelled = false;
-    loadSdk(clientId, lang)
+    loadSdk(clientId, locale)
       .then((paypal) => {
         if (cancelled || !ref.current) return;
         buttons = paypal.Buttons({
           style: { layout: "vertical", shape: "rect", label: "pay" },
           createOrder: async () => {
             setMessage("");
-            const res = await fetch("/api/paypal/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseId, couponCode }) });
+            const res = await fetch("/api/paypal/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseIds: ids.split("."), couponCode }) });
             const data = (await res.json()) as { id?: string; error?: string };
             if (!res.ok || !data.id) {
               setMessage(data.error ?? t("No se pudo iniciar el pago."));
@@ -81,7 +88,7 @@ export function PayPalCheckout({ courseId, clientId, couponCode }: { courseId: s
       cancelled = true;
       buttons?.close?.();
     };
-  }, [clientId, courseId, couponCode, router, lang, t]);
+  }, [clientId, ids, couponCode, router, locale, t]);
 
   return (
     <div className="rounded-xl bg-white p-3 text-slate-800">

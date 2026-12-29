@@ -42,14 +42,15 @@ INSERT INTO auth.users(id,email,confirmation_sent_at,email_confirmed_at) VALUES
 INSERT INTO public.memberships(user_id,tenant_id,role) VALUES
  ('ac200000-0000-0000-0000-000000000001','ac100000-0000-0000-0000-000000000002','admin');
 INSERT INTO public.courses(id,tenant_id,slug,title,published) VALUES
- ('ac300000-0000-0000-0000-000000000001','ac100000-0000-0000-0000-000000000002','inv-curso','Curso',true);
+ ('ac300000-0000-0000-0000-000000000001','ac100000-0000-0000-0000-000000000002','inv-curso','Curso',true),
+ ('ac300000-0000-0000-0000-000000000002','ac100000-0000-0000-0000-000000000001','inv-publico','Curso público',true);
 
--- Visitante sin sesión: ve cursos publicados (las políticas siguen funcionando).
+-- Visitante sin sesión: ve los cursos publicados de la academia abierta (los internos, en 06_pruebas_pagos_y_datos.sql).
 SET LOCAL ROLE anon;
 SELECT set_config('request.jwt.claim.sub','',true);
 DO $test$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public.courses WHERE id = 'ac300000-0000-0000-0000-000000000001') THEN
+  IF NOT EXISTS (SELECT 1 FROM public.courses WHERE id = 'ac300000-0000-0000-0000-000000000002') THEN
     RAISE EXCEPTION 'FAIL: anon no ve cursos publicados';
   END IF;
 END

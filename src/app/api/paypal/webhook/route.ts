@@ -1,45 +1,54 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { fulfillPayment, isPayPalConfigured, verifyWebhook, type Capture } from "@/lib/paypal";
+import { isPayPalConfigured, orderOfCapture, refundOrder, syncOrder, verifyWebhook, type Capture, type Refund } from "@/lib/paypal";
 
 type WebhookEvent = {
   event_type?: string;
-  resource?: Capture & {
+  resource?: Partial<Capture> & {
     supplementary_data?: { related_ids?: { order_id?: string } };
     links?: { rel: string; href: string }[];
   };
 };
 
 /**
- * Avisos de PayPal: confirma pagos que quedaron pendientes y quita la inscripción si hay reembolso o contracargo.
+ * Avisos de PayPal: confirma pagos que quedaron pendientes y registra reembolsos (totales o parciales) y contracargos.
+ * El aviso solo dice qué pago mirar: el estado se consulta a PayPal, así un aviso viejo o repetido no devuelve el acceso.
+ * Si algo falla se responde 500 y PayPal lo reintenta.
  * En PayPal suscribe: PAYMENT.CAPTURE.COMPLETED, PAYMENT.CAPTURE.REFUNDED y PAYMENT.CAPTURE.REVERSED.
  */
 export async function POST(request: Request) {
   if (!isPayPalConfigured()) return NextResponse.json({ ok: false }, { status: 503 });
   const event = (await request.json().catch(() => null)) as WebhookEvent | null;
   if (!event || !(await verifyWebhook(request.headers, event))) return NextResponse.json({ ok: false }, { status: 400 });
-  const admin = createAdminClient();
+  const type = event.event_type;
   const r = event.resource;
+  if (!r || (type !== "PAYMENT.CAPTURE.COMPLETED" && type !== "PAYMENT.CAPTURE.REFUNDED" && type !== "PAYMENT.CAPTURE.REVERSED")) return NextResponse.json({ ok: true });
 
-  if (event.event_type === "PAYMENT.CAPTURE.COMPLETED" && r?.supplementary_data?.related_ids?.order_id) {
-    const { data: payment } = await admin
-      .from("payments")
-      .select("id, tenant_id, course_id, user_id, status, amount_cents, currency")
-      .eq("provider_order_id", r.supplementary_data.related_ids.order_id)
-      .maybeSingle();
-    if (payment) await fulfillPayment(admin, payment, r);
-  }
-
-  if (event.event_type === "PAYMENT.CAPTURE.REFUNDED" || event.event_type === "PAYMENT.CAPTURE.REVERSED") {
+  try {
+    const admin = createAdminClient();
     // En un reembolso el recurso es el reembolso; el enlace "up" apunta a la captura original.
-    const captureId = event.event_type === "PAYMENT.CAPTURE.REVERSED" ? r?.id : r?.links?.find((l) => l.rel === "up")?.href.split("/").pop();
-    if (captureId) {
-      const { data: payment } = await admin.from("payments").select("id, user_id, course_id").eq("provider_capture_id", captureId).maybeSingle();
-      if (payment) {
-        await admin.from("payments").update({ status: "refunded", refunded_at: new Date().toISOString() }).eq("id", payment.id);
-        if (payment.user_id && payment.course_id) await admin.from("enrollments").delete().eq("user_id", payment.user_id).eq("course_id", payment.course_id);
-      }
+    const captureId = r.links?.find((l) => l.rel === "up" && l.href.includes("/captures/"))?.href.split("/").pop() ?? r.id;
+    // Una compra puede tener varias filas (un curso por fila), todas con la misma orden.
+    const find = async (column: "provider_order_id" | "provider_capture_id", value: string) => {
+      const { data, error } = await admin.from("payments").select("provider_order_id").eq(column, value).limit(1);
+      if (error) throw new Error(error.message);
+      return (data[0]?.provider_order_id as string | undefined) ?? null;
+    };
+    let orderId = r.supplementary_data?.related_ids?.order_id ?? null;
+    let ours = orderId ? await find("provider_order_id", orderId) : captureId ? await find("provider_capture_id", captureId) : null;
+    if (!ours && !orderId && captureId) {
+      orderId = await orderOfCapture(captureId);
+      ours = orderId ? await find("provider_order_id", orderId) : null;
     }
+    // Un cobro que no es de esta plataforma: no hay nada que hacer.
+    if (!ours) return NextResponse.json({ ok: true });
+
+    const refund = type === "PAYMENT.CAPTURE.REFUNDED" && r.id && r.id !== captureId && r.status && r.amount ? (r as Refund) : undefined;
+    await syncOrder(admin, ours, refund);
+    if (type === "PAYMENT.CAPTURE.REVERSED") await refundOrder(admin, ours, null);
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    console.error("paypal webhook failed", type, e instanceof Error ? e.message : e);
+    return NextResponse.json({ ok: false }, { status: 500 });
   }
-  return NextResponse.json({ ok: true });
 }

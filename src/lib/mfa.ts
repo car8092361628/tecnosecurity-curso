@@ -1,11 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/** Rutas internas seguras para volver después de un paso de seguridad. */
-export function safePath(value: unknown, fallback = "/") {
-  const v = typeof value === "string" ? value : "";
-  return v.startsWith("/") && !v.startsWith("//") ? v : fallback;
-}
-
 export type MfaState = {
   /** Nivel de la sesión: aal1 = solo contraseña (o Google), aal2 = además el código de la app. */
   current: "aal1" | "aal2" | null;

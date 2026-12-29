@@ -18,6 +18,8 @@ type CourseRow = {
 const FILTERS = { todos: "Todos", publicados: "Publicados", revision: "En revisión", borradores: "Borradores" } as const;
 
 function status(c: CourseRow) {
+  if (c.published && c.review_status === "review") return ["Cambios en revisión", "bg-amber-100 text-amber-800"];
+  if (c.published && c.review_status === "returned") return ["Cambios devueltos", "bg-red-100 text-red-700"];
   if (c.published) return ["Publicado", "bg-brand-100 text-brand-700"];
   if (c.review_status === "review") return ["En revisión", "bg-amber-100 text-amber-800"];
   if (c.review_status === "returned") return ["Devuelto", "bg-red-100 text-red-700"];

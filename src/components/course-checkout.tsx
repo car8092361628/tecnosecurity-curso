@@ -4,11 +4,13 @@ import { useT } from "@/components/i18n-provider";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PayPalCheckout } from "@/components/paypal-checkout";
+import { TransferCheckout } from "@/components/transfer-checkout";
+import type { TransferRequest } from "@/lib/transfers";
 
 type Applied = { code: string; label: string; finalCents: number; finalLabel: string };
 
-/** Precio, cupón de descuento y pago. El servidor valida el cupón y calcula el precio final. */
-export function CourseCheckout({ courseId, clientId, priceLabel }: { courseId: string; clientId: string | null; priceLabel: string }) {
+/** Precio, cupón de descuento y pago de un curso o de todo el carrito. El servidor valida el cupón y calcula el precio final. */
+export function CourseCheckout({ courseIds, clientId, paypalLocale, priceLabel, transfer = null }: { courseIds: string[]; clientId: string | null; paypalLocale: string; priceLabel: string; transfer?: { pending: TransferRequest | null } | null }) {
   const { t } = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -21,7 +23,7 @@ export function CourseCheckout({ courseId, clientId, priceLabel }: { courseId: s
     e.preventDefault();
     setBusy(true);
     setMessage("");
-    const res = await fetch("/api/cupones/validar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseId, code }) });
+    const res = await fetch("/api/cupones/validar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseIds, code }) });
     const data = (await res.json()) as Partial<Applied> & { error?: string };
     setBusy(false);
     if (!res.ok || !data.code) return setMessage(data.error ?? t("No se pudo revisar el cupón."));
@@ -32,7 +34,7 @@ export function CourseCheckout({ courseId, clientId, priceLabel }: { courseId: s
     if (!applied) return;
     setBusy(true);
     setMessage("");
-    const res = await fetch("/api/cupones/canjear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseId, code: applied.code }) });
+    const res = await fetch("/api/cupones/canjear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseIds, code: applied.code }) });
     const data = (await res.json()) as { redirect?: string; error?: string };
     if (res.ok && data.redirect) {
       router.push(data.redirect);
@@ -80,9 +82,13 @@ export function CourseCheckout({ courseId, clientId, priceLabel }: { courseId: s
       {applied?.finalCents === 0 ? (
         <button type="button" className="btn-light" disabled={busy} onClick={redeem}>{busy ? t("Inscribiendo…") : t("Inscribirme gratis con el cupón")}</button>
       ) : clientId ? (
-        <PayPalCheckout key={applied?.code ?? "sin-cupon"} courseId={courseId} clientId={clientId} couponCode={applied?.code} />
+        <PayPalCheckout locale={paypalLocale} key={applied?.code ?? "sin-cupon"} courseIds={courseIds} clientId={clientId} couponCode={applied?.code} />
       ) : (
-        <p className="rounded bg-white/15 px-3 py-2 text-sm">{t("Las compras se habilitarán muy pronto.")}</p>
+        !transfer && <p className="rounded bg-white/15 px-3 py-2 text-sm">{t("Las compras se habilitarán muy pronto.")}</p>
+      )}
+      {/* Con un cupón recién aplicado se pide de nuevo, para que la solicitud lleve el precio con descuento. */}
+      {transfer && applied?.finalCents !== 0 && (
+        <TransferCheckout key={`tr-${applied?.code ?? ""}`} courseId={courseIds[0]} couponCode={applied?.code} pending={applied ? null : transfer.pending} />
       )}
     </div>
   );

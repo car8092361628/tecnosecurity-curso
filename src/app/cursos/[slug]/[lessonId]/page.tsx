@@ -1,3 +1,4 @@
+import { fileHref } from "@/lib/file-check";
 import { getT } from "@/i18n/server";
 import { DATE_LOCALE } from "@/i18n/config";
 import Link from "next/link";
@@ -89,9 +90,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
       ? supabase.from("assignment_submissions").select("body, file_path, file_name, submitted_at, grade, feedback, graded_at").eq("lesson_id", lesson.id).eq("user_id", user.id).maybeSingle<Submission>()
       : Promise.resolve({ data: null as Submission | null }),
   ]);
-  const submissionUrl = submission?.file_path
-    ? (await supabase.storage.from("submissions").createSignedUrl(submission.file_path, 60 * 60)).data?.signedUrl ?? null
-    : null;
+  const submissionUrl = submission?.file_path ? fileHref("submissions", submission.file_path) : null;
   const { data: answers } = questions?.length
     ? await supabase.from("lesson_answers").select("id, question_id, user_id, body, author_name, is_instructor, created_at").in("question_id", questions.map((q) => q.id)).order("created_at").returns<Answer[]>()
     : { data: [] as Answer[] };
@@ -140,7 +139,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/c
         {fileUrl && isAudioFile(lesson.file_name) && <audio className="mt-4 w-full" src={fileUrl} controls preload="metadata" />}
         {lesson.content && <div className="card mt-6"><RichText text={lesson.content} /></div>}
         {fileUrl && (
-          <a className="card mt-4 flex items-center gap-3 hover:border-brand-600" href={fileUrl} target="_blank" rel="noreferrer" download={lesson.file_name ?? undefined}>
+          <a className="card mt-4 flex items-center gap-3 hover:border-brand-600" href={fileHref("course-files", lesson.file_path!)} target="_blank" rel="noreferrer">
             <span className="text-2xl" aria-hidden="true">⬇</span>
             <span><span className="block font-semibold">{lesson.file_name}</span><span className="text-sm text-slate-500">{t("Descargar material")}</span></span>
           </a>

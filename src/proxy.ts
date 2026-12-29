@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { contentSecurityPolicy } from "@/lib/csp";
 
 /**
  * Renueva la sesión de Supabase en cada visita y guarda las cookies nuevas en la respuesta.
@@ -9,7 +10,19 @@ import { NextResponse, type NextRequest } from "next/server";
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  let response = NextResponse.next({ request });
+  // Next lee la política de la solicitud y pone el código de un solo uso en sus propios scripts.
+  const csp = contentSecurityPolicy(btoa(crypto.randomUUID()), {
+    supabaseUrl: url,
+    dev: process.env.NODE_ENV === "development",
+    preview: process.env.VERCEL_ENV === "preview",
+  });
+  request.headers.set("Content-Security-Policy", csp);
+  const next = () => {
+    const res = NextResponse.next({ request });
+    res.headers.set("Content-Security-Policy", csp);
+    return res;
+  };
+  let response = next();
   if (!url || !key) return response;
 
   const supabase = createServerClient(url, key, {
@@ -19,7 +32,7 @@ export async function proxy(request: NextRequest) {
       },
       setAll(cookiesToSet, headers) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
+        response = next();
         cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         Object.entries(headers ?? {}).forEach(([k, v]) => response.headers.set(k, v));
       },
