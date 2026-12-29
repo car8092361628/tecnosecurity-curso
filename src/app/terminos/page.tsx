@@ -22,7 +22,7 @@ export default async function TermsPage() {
       <p>Los cursos son para tu uso personal. No copies, revendas ni compartas su contenido sin permiso. Un certificado acredita que completaste el curso y aprobaste su evaluación; podemos anularlo si se obtuvo con trampa.</p>
 
       <h2>Pagos y reembolsos</h2>
-      <p>Los precios se muestran en dólares y se cobran con PayPal, que también acepta tarjetas. Si un curso no es lo que esperabas, escríbenos dentro de los 7 días siguientes a la compra y revisaremos el reembolso, siempre que no hayas completado la mayor parte del curso ni descargado el certificado.</p>
+      <p>Los precios se muestran en dólares y se cobran con PayPal, que también acepta tarjetas. Donde se ofrezca, también puedes pagar por transferencia bancaria: el curso se abre cuando confirmamos que el dinero llegó. Si un curso no es lo que esperabas, escríbenos dentro de los 7 días siguientes a la compra y revisaremos el reembolso, siempre que no hayas completado la mayor parte del curso ni descargado el certificado.</p>
 
       <h2>Instructores y empresas</h2>
       <p>Los instructores y empresas aprobados son responsables del contenido que publican y deben tener los derechos sobre él. Podemos retirar contenido que infrinja derechos de autor o estas reglas, y cualquiera puede reportarlo desde <Link className="text-brand-700 underline" href="/denunciar">Denunciar</Link>.</p>

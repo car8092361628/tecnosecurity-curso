@@ -12,6 +12,7 @@ const ENTITIES: Record<string, string> = {
   instructors: "Instructores",
   certificates: "Certificados",
   payouts: "Pagos a instructores",
+  payments: "Transferencias",
   coupons: "Cupones",
   courses: "Cursos",
   tenants: "Empresas",
@@ -35,7 +36,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/gene
   const rows = (data ?? []) as Entry[];
 
   // Personas mencionadas: quien hizo el cambio y a quién afecta.
-  const people = [...new Set(rows.flatMap((r) => [r.actor, r.changes.user_id, r.changes.instructor_id, ["memberships", "profiles", "instructors"].includes(r.entity) ? r.entity_id : null]).flat().filter((v): v is string => typeof v === "string" && UUID.test(v)))];
+  const people = [...new Set(rows.flatMap((r) => [r.actor, r.changes.user_id, r.changes.instructor_id, r.changes.handled_by, ["memberships", "profiles", "instructors"].includes(r.entity) ? r.entity_id : null]).flat().filter((v): v is string => typeof v === "string" && UUID.test(v)))];
   const [{ data: profiles }, { data: tenants }] = await Promise.all([
     people.length ? supabase.from("profiles").select("id, first_name, last_name").in("id", people) : Promise.resolve({ data: [] }),
     supabase.from("tenants").select("id, name"),

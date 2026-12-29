@@ -33,5 +33,5 @@ export async function saleContextAll(courseIds: string[]) {
 /** Lo mismo para un solo curso. */
 export async function saleContext(courseId: unknown) {
   const ctx = await saleContextAll(requestedCourses({ courseId }));
-  return "error" in ctx ? ctx : ({ user: ctx.user, tenant: ctx.tenant, course: ctx.courses[0] } as const);
+  return ctx.error !== undefined ? ctx : ({ user: ctx.user, tenant: ctx.tenant, course: ctx.courses[0] } as const);
 }

@@ -412,6 +412,7 @@ export const en = {
   "Los pagos todavía no están configurados.": "Payments are not set up yet.",
   "Con este cupón el curso es gratis: usa el botón de inscripción gratis.": "With this coupon the course is free: use the free enrollment button.",
   "PayPal no respondió. Intenta de nuevo en un momento.": "PayPal didn't respond. Try again in a moment.",
+  "El pago por transferencia no está disponible.": "Payment by bank transfer is not available.",
   "No se pudo registrar la compra.": "We couldn't record the purchase.",
   "Compra no encontrada.": "Purchase not found.",
   "¡Pago recibido! Ya estás inscrito.": "Payment received! You're enrolled.",

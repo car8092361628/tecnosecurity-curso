@@ -4,11 +4,13 @@ import { useT } from "@/components/i18n-provider";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PayPalCheckout } from "@/components/paypal-checkout";
+import { TransferCheckout } from "@/components/transfer-checkout";
+import type { TransferRequest } from "@/lib/transfers";
 
 type Applied = { code: string; label: string; finalCents: number; finalLabel: string };
 
 /** Precio, cupón de descuento y pago de un curso o de todo el carrito. El servidor valida el cupón y calcula el precio final. */
-export function CourseCheckout({ courseIds, clientId, paypalLocale, priceLabel }: { courseIds: string[]; clientId: string | null; paypalLocale: string; priceLabel: string }) {
+export function CourseCheckout({ courseIds, clientId, paypalLocale, priceLabel, transfer = null }: { courseIds: string[]; clientId: string | null; paypalLocale: string; priceLabel: string; transfer?: { pending: TransferRequest | null } | null }) {
   const { t } = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -82,7 +84,11 @@ export function CourseCheckout({ courseIds, clientId, paypalLocale, priceLabel }
       ) : clientId ? (
         <PayPalCheckout locale={paypalLocale} key={applied?.code ?? "sin-cupon"} courseIds={courseIds} clientId={clientId} couponCode={applied?.code} />
       ) : (
-        <p className="rounded bg-white/15 px-3 py-2 text-sm">{t("Las compras se habilitarán muy pronto.")}</p>
+        !transfer && <p className="rounded bg-white/15 px-3 py-2 text-sm">{t("Las compras se habilitarán muy pronto.")}</p>
+      )}
+      {/* Con un cupón recién aplicado se pide de nuevo, para que la solicitud lleve el precio con descuento. */}
+      {transfer && applied?.finalCents !== 0 && (
+        <TransferCheckout key={`tr-${applied?.code ?? ""}`} courseId={courseIds[0]} couponCode={applied?.code} pending={applied ? null : transfer.pending} />
       )}
     </div>
   );

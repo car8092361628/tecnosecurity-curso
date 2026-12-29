@@ -26,6 +26,11 @@ export const pt: Record<ClientKey, string> = {
   "No se pudo cargar PayPal. Revisa tu conexión o desactiva el bloqueador de anuncios.": "Não foi possível carregar o PayPal. Verifique sua conexão ou desative o bloqueador de anúncios.",
   "Confirmando tu pago…": "Confirmando seu pagamento…",
   "Paga con tu cuenta PayPal o con tarjeta de débito o crédito, sin crear cuenta.": "Pague com sua conta PayPal ou com cartão de débito ou crédito, sem criar conta.",
+  "Tu solicitud de transferencia: {code}": "Sua solicitação de transferência: {code}",
+  "Total: {amount}. Escríbenos por WhatsApp para recibir los datos de la cuenta y envía tu comprobante. Al confirmar el pago tendrás acceso al curso.": "Total: {amount}. Escreva para nós no WhatsApp para receber os dados da conta e envie seu comprovante. Quando confirmarmos o pagamento, você terá acesso ao curso.",
+  "Abrir WhatsApp": "Abrir WhatsApp",
+  "Preparando…": "Preparando…",
+  "Pagar por transferencia (WhatsApp)": "Pagar por transferência (WhatsApp)",
   // Subir archivos
   "El archivo pesa más de 50 MB. Para videos largos usa un enlace de YouTube o Vimeo.": "O arquivo tem mais de 50 MB. Para vídeos longos, use um link do YouTube ou Vimeo.",
   "Ese tipo de archivo no está permitido.": "Esse tipo de arquivo não é permitido.",

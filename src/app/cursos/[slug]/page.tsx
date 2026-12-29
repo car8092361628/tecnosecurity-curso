@@ -14,6 +14,7 @@ import { enroll, saveReview, deleteReview } from "./actions";
 import { CourseCheckout } from "@/components/course-checkout";
 import { AddToCart } from "@/components/add-to-cart";
 import { formatPrice, isPayPalConfigured } from "@/lib/paypal";
+import { TRANSFER, transferRequest, transferWhatsapp } from "@/lib/transfers";
 import { DEFAULT_TENANT_SLUG } from "@/lib/tenant";
 import { tenantCourses } from "@/lib/tenant-courses";
 
@@ -145,6 +146,24 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
   const startHref = first ? `/cursos/${slug}/${first.id}` : null;
   const paypalClientId = isPayPalConfigured() ? process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID! : null;
 
+  // Pago por transferencia: solo si la empresa configuró su WhatsApp en Ventas.
+  let transfer: { pending: ReturnType<typeof transferRequest> | null } | null = null;
+  if (user && !enrolled && course.published && course.price_cents > 0) {
+    const whatsapp = await transferWhatsapp(supabase, tenant.id);
+    if (whatsapp) {
+      const { data: open } = await supabase
+        .from("payments")
+        .select("provider_order_id, course_title, amount_cents, currency, list_price_cents")
+        .eq("user_id", user.id)
+        .eq("course_id", course.id)
+        .eq("provider", TRANSFER)
+        .eq("status", "pending")
+        .maybeSingle();
+      // Si el curso cambió de precio, se pide de nuevo.
+      transfer = { pending: open && open.list_price_cents === course.price_cents ? transferRequest(whatsapp, open) : null };
+    }
+  }
+
   return (
     <div>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: courseJsonLd(course, tenant.name, stat ? { avg: stat.rating_avg, count: stat.rating_count } : undefined) }} />
@@ -175,7 +194,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
             ) : enrolled || !course.published ? (
               startHref && <Link href={startHref} className="btn-light">{done.size ? t("Continuar") : t("Empezar curso")}</Link>
             ) : course.price_cents > 0 ? (
-              <CourseCheckout courseIds={[course.id]} clientId={paypalClientId} paypalLocale={await getPayPalLocale()} priceLabel={formatPrice(course.price_cents, course.currency, lang)} />
+              <CourseCheckout courseIds={[course.id]} clientId={paypalClientId} paypalLocale={await getPayPalLocale()} priceLabel={formatPrice(course.price_cents, course.currency, lang)} transfer={transfer} />
             ) : (
               <form action={enroll}>
                 <input type="hidden" name="slug" value={slug} />
