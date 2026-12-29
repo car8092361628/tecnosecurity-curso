@@ -56,14 +56,14 @@ jobs:
               psql -v ON_ERROR_STOP=1 -q -f supabase/$f.sql
             done
           done
-          for f in curso-ejemplo curso-ejemplo curso-como-usar curso-como-usar; do
+          for f in curso-ejemplo curso-ejemplo curso-como-usar curso-como-usar portadas portadas; do
             echo "== $f"
             psql -v ON_ERROR_STOP=1 -q -f supabase/$f.sql
           done
           # Un SQL nuevo que nadie agregó a orden.txt no se probaría.
           for f in supabase/*.sql; do
             n=$(basename "$f" .sql)
-            case "$n" in curso-ejemplo|curso-como-usar|huella) ;; *) grep -qx "$n" supabase/orden.txt || { echo "Falta $n en supabase/orden.txt"; exit 1; } ;; esac
+            case "$n" in curso-ejemplo|curso-como-usar|portadas|huella) ;; *) grep -qx "$n" supabase/orden.txt || { echo "Falta $n en supabase/orden.txt"; exit 1; } ;; esac
           done
 
       - name: Pruebas de seguridad de la base
