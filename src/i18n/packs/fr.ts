@@ -405,4 +405,8 @@ export const fr: Record<MessageKey, string> = {
   "Ya recibimos tu pago. Recarga la página para entrar al curso.": "Nous avons déjà reçu votre paiement. Rechargez la page pour accéder au cours.",
   "Los cursos de esta empresa son solo para sus miembros.": "Les cours de cette entreprise sont réservés à ses membres.",
   "Este curso es solo para miembros de la empresa.": "Ce cours est réservé aux membres de l'entreprise.",
+  "Se enviaron demasiados correos en poco tiempo. Espera unos minutos e inténtalo de nuevo.": "Trop d'e-mails ont été envoyés en peu de temps. Attendez quelques minutes et réessayez.",
+  "Espera un minuto antes de intentarlo de nuevo.": "Attendez une minute avant de réessayer.",
+  "Elige una contraseña más segura, de al menos 8 caracteres.": "Choisissez un mot de passe plus sûr, d'au moins 8 caractères.",
+  "No se pudo crear la cuenta. Revisa tus datos o entra si ya tienes una.": "Impossible de créer le compte. Vérifiez vos informations ou connectez-vous si vous en avez déjà un.",
 };

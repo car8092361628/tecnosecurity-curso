@@ -9,7 +9,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
   const { supabase, tenant } = await requireAdmin();
   const [{ data: pending }, { data: courses }, { data: approved }] = await Promise.all([
     supabase.from("instructors").select("user_id, slug, display_name, headline, specialty, bio, website, created_at").eq("tenant_id", tenant.id).eq("status", "pending").order("created_at"),
-    supabase.from("courses").select("id, title, slug, summary, instructor_id, lessons(count)").eq("tenant_id", tenant.id).eq("review_status", "review").order("created_at"),
+    supabase.from("courses").select("id, title, slug, summary, instructor_id, published, lessons(count)").eq("tenant_id", tenant.id).eq("review_status", "review").order("created_at"),
     supabase.from("instructors").select("user_id, slug, display_name, status").eq("tenant_id", tenant.id).neq("status", "pending").order("display_name"),
   ]);
   const nameOf = new Map((approved ?? []).map((i) => [i.user_id, i.display_name]));
@@ -30,6 +30,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
                   <p className="text-sm text-slate-500">
                     {nameOf.get(c.instructor_id ?? "") ?? "Instructor"} · {(c.lessons as unknown as { count: number }[])[0]?.count ?? 0} lecciones
                   </p>
+                  {c.published && <p className="mt-1 text-sm text-amber-800">Ya estaba publicado y el instructor lo cambió. No se ofrece a nuevos alumnos hasta que lo apruebes.</p>}
                   {c.summary && <p className="mt-1 text-sm text-slate-600">{c.summary}</p>}
                 </div>
                 <Link className="btn-secondary text-sm" href={`/admin/cursos/${c.id}`}>Revisar contenido</Link>

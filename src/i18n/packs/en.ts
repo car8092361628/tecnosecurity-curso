@@ -403,6 +403,10 @@ export const en = {
   "Ya recibimos tu pago. Recarga la página para entrar al curso.": "We already received your payment. Reload the page to open the course.",
   "Los cursos de esta empresa son solo para sus miembros.": "This company's courses are for its members only.",
   "Este curso es solo para miembros de la empresa.": "This course is for members of the company only.",
+  "Se enviaron demasiados correos en poco tiempo. Espera unos minutos e inténtalo de nuevo.": "Too many emails were sent in a short time. Wait a few minutes and try again.",
+  "Espera un minuto antes de intentarlo de nuevo.": "Wait a minute before trying again.",
+  "Elige una contraseña más segura, de al menos 8 caracteres.": "Choose a stronger password with at least 8 characters.",
+  "No se pudo crear la cuenta. Revisa tus datos o entra si ya tienes una.": "We couldn't create the account. Check your details, or sign in if you already have one.",
 };
 
 export type MessageKey = keyof typeof en;

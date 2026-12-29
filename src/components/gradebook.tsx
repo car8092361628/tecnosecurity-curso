@@ -1,3 +1,4 @@
+import { fileHref } from "@/lib/file-check";
 import Link from "next/link";
 import { requireCourseEditor, type EditorArea } from "@/lib/auth";
 import { gradeSubmission } from "@/lib/grade-actions";
@@ -30,9 +31,6 @@ export async function Gradebook({ courseId, area, sp }: { courseId: string; area
       .limit(300),
   ]);
   const submissions = ((subData ?? []) as Submission[]).sort((a, b) => Number(a.grade !== null) - Number(b.grade !== null));
-  const paths = submissions.map((s) => s.file_path).filter((p): p is string => Boolean(p));
-  const { data: signed } = paths.length ? await supabase.storage.from("submissions").createSignedUrls(paths, 60 * 60) : { data: [] };
-  const urlOf = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
   const nameOf = new Map(rows.map((r) => [r.user_id, personName(r)]));
   const taskTitle = new Map(tasks.map((t) => [t.id, t.title]));
   const pending = submissions.filter((s) => s.grade === null).length;
@@ -98,8 +96,8 @@ export async function Gradebook({ courseId, area, sp }: { courseId: string; area
                 </span>
               </div>
               {s.body && <p className="whitespace-pre-line rounded-lg bg-slate-50 p-3 text-sm text-slate-800">{s.body}</p>}
-              {s.file_path && urlOf.get(s.file_path) && (
-                <a className="inline-block text-sm font-semibold text-brand-700 hover:underline" href={urlOf.get(s.file_path)!} target="_blank" rel="noreferrer">📎 {s.file_name}</a>
+              {s.file_path && (
+                <a className="inline-block text-sm font-semibold text-brand-700 hover:underline" href={fileHref("submissions", s.file_path)} target="_blank" rel="noreferrer">📎 {s.file_name}</a>
               )}
               <form action={gradeSubmission} className="grid gap-2 md:grid-cols-[120px_1fr_auto] md:items-end">
                 <input type="hidden" name="area" value={area} />

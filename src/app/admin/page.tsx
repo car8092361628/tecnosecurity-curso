@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
+import { courseStatus, isPaused } from "@/components/course-editor";
 import { createCourse } from "./actions";
 
 export const metadata = { title: "Administrar cursos" };
@@ -31,8 +32,8 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                 <Link href={`/admin/cursos/${c.id}`} className="font-bold hover:text-brand-700">{c.title}</Link>
                 <p className="text-sm text-slate-500">/{c.slug} · {(c.lessons as unknown as { count: number }[])[0]?.count ?? 0} lecciones</p>
               </div>
-              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${c.published ? "bg-brand-100 text-brand-700" : "bg-slate-100 text-slate-600"}`}>
-                {c.published ? "Publicado" : c.review_status === "review" ? "En revisión" : "Borrador"}
+              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${c.published && !isPaused(c) ? "bg-brand-100 text-brand-700" : "bg-slate-100 text-slate-600"}`}>
+                {courseStatus(c)}
               </span>
             </li>
           ))}

@@ -65,6 +65,11 @@ export const REVIEW_LABEL: Record<EditableCourse["review_status"], string> = {
   approved: "Aprobado",
 };
 
+/** Un curso publicado que cambió queda en pausa para el público hasta que se vuelva a aprobar. */
+export const isPaused = (c: { published: boolean; review_status: string }) => c.published && (c.review_status === "review" || c.review_status === "returned");
+export const courseStatus = (c: { published: boolean; review_status: string }) =>
+  isPaused(c) ? (c.review_status === "review" ? "Cambios en revisión" : "Cambios devueltos") : c.published ? "Publicado" : REVIEW_LABEL[c.review_status as EditableCourse["review_status"]];
+
 function Hidden({ course, area }: { course: EditableCourse; area: EditorArea }) {
   return (
     <>
@@ -115,14 +120,21 @@ export function CourseEditor({
       {sp.ok === "1" && <p className="rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Cambios guardados.</p>}
       {typeof sp.error === "string" && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{sp.error}</p>}
 
+      {area === "admin" && isPaused(course) && (
+        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          El instructor cambió este curso después de aprobado y no se ofrece a nuevos alumnos. <Link className="font-semibold underline" href="/admin/revision">Aprobarlo o devolverlo</Link>
+        </p>
+      )}
       {area === "instructor" && (
         <div className={`rounded-2xl border p-4 ${course.review_status === "returned" ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-white"}`}>
           <p className="text-sm">
-            Estado: <strong>{course.published ? "Publicado" : REVIEW_LABEL[course.review_status]}</strong>
+            Estado: <strong>{courseStatus(course)}</strong>
           </p>
           {course.review_status === "returned" && course.review_note && (
             <p className="mt-2 whitespace-pre-line text-sm text-amber-900">Comentarios del revisor: {course.review_note}</p>
           )}
+          {isPaused(course) && <p className="mt-1 text-sm text-slate-600">Cambiaste un curso ya aprobado: los alumnos inscritos siguen con acceso, pero no se ofrece a nuevos alumnos hasta que se apruebe.</p>}
+          {course.published && course.review_status === "approved" && <p className="mt-1 text-sm text-slate-600">Si cambias el precio, los textos, las lecciones o el examen, el curso vuelve a revisión y deja de ofrecerse a nuevos alumnos hasta que se apruebe. Los inscritos no pierden el acceso.</p>}
           {course.review_status === "review" && <p className="mt-1 text-sm text-slate-500">El equipo está revisando tu curso. Puedes seguir editándolo mientras tanto.</p>}
           {canSubmit && (
             <form action={submitForReview} className="mt-3">

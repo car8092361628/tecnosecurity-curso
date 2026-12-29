@@ -1,3 +1,4 @@
+import { fileHref } from "@/lib/file-check";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSuperAdmin } from "@/lib/auth";
@@ -64,8 +65,7 @@ export default async function ReviewApplicationPage({ params, searchParams }: Pa
   const files = (filesData ?? []) as ApplicationFile[];
   const events = (eventsData ?? []) as ApplicationEvent[];
   const missing = (problems ?? []) as string[];
-  const { data: signed } = files.length ? await supabase.storage.from(BUCKET).createSignedUrls(files.map((f) => f.path), 60 * 30) : { data: [] };
-  const urlFor = (path: string) => signed?.find((s) => s.path === path)?.signedUrl ?? null;
+  const urlFor = (path: string) => fileHref(BUCKET, path);
 
   // Formación académica del solicitante (academico.sql). Si aún no existe la tabla, no se muestra.
   const { data: academicData, error: academicError } = await supabase
@@ -75,9 +75,7 @@ export default async function ReviewApplicationPage({ params, searchParams }: Pa
     .order("kind")
     .order("created_at");
   const academic = (academicData ?? []) as AcademicRecord[];
-  const docPaths = academic.map((r) => r.document_path).filter(Boolean) as string[];
-  const { data: academicSigned } = docPaths.length ? await supabase.storage.from(ACADEMIC_BUCKET).createSignedUrls(docPaths, 60 * 30) : { data: [] };
-  const academicUrl = (path: string | null) => (path ? academicSigned?.find((s) => s.path === path)?.signedUrl ?? null : null);
+  const academicUrl = (path: string | null) => (path ? fileHref(ACADEMIC_BUCKET, path) : null);
 
   const actorIds = [...new Set(events.map((e) => e.actor).filter(Boolean))] as string[];
   const { data: actors } = actorIds.length ? await supabase.from("profiles").select("id, first_name, last_name").in("id", actorIds) : { data: [] };

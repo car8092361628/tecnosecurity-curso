@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireInstructor } from "@/lib/auth";
 import { OnboardingBanner } from "@/components/onboarding-banner";
-import { REVIEW_LABEL, type EditableCourse } from "@/components/course-editor";
+import { courseStatus, isPaused } from "@/components/course-editor";
 import { createInstructorCourse } from "./actions";
 
 export const metadata = { title: "Panel del instructor" };
@@ -36,8 +36,8 @@ export default async function InstructorHome({ searchParams }: PageProps<"/instr
           {typeof sp.error === "string" && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{sp.error}</p>}
           <ul className="mt-4 space-y-3">
             {(courses ?? []).map((c) => {
-              const status = c.published ? "Publicado" : REVIEW_LABEL[c.review_status as EditableCourse["review_status"]];
-              const tone = c.published ? "bg-brand-100 text-brand-700" : c.review_status === "returned" ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-600";
+              const status = courseStatus(c);
+              const tone = c.published && !isPaused(c) ? "bg-brand-100 text-brand-700" : c.review_status === "returned" ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-600";
               return (
                 <li key={c.id} className="card flex items-center justify-between gap-3">
                   <div>

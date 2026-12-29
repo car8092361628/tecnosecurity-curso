@@ -1,0 +1,25 @@
+# Orden en que se aplican los SQL en una base nueva. Lo usan la revisión automática (CI) y el README.
+schema
+multiempresa
+examenes
+instructores
+catalogo
+creador
+empresas
+evaluacion
+panel
+cobros
+contacto
+registro
+academico
+roles-marca
+validaciones
+mejoras
+cupones
+certificado-empresa
+01_permisos
+02_inscripciones_examenes
+03_invitaciones_y_permisos
+04_correo_verificado_y_mfa
+05_pagos_y_datos_publicos
+06_revision_auditoria_y_archivos
