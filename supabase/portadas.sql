@@ -3,7 +3,7 @@
 -- Solo rellena cursos sin imagen: no pisa una portada puesta a mano.
 -- Para deshacer: Administrar → Cursos → abrir el curso → borrar "Imagen (URL)".
 update public.courses c
-set image_url = '/portadas/' || c.slug || '.png'
+set image_url = '/portadas/' || c.slug || '.jpg'
 from public.tenants t
 where t.id = c.tenant_id
   and t.slug = 'tecnosecurity'
