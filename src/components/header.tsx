@@ -5,6 +5,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { signOut } from "@/app/login/actions";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { MobileMenu } from "@/components/mobile-menu";
+import { cartCourses } from "@/lib/cart";
 import { GuidedTour } from "@/components/guided-tour";
 
 export async function Header() {
@@ -14,6 +15,15 @@ export async function Header() {
   const tenant = ctx?.tenant;
   const name = tenant?.name ?? "TecnoSecurity";
   const logo = tenant ? tenant.logo_url : "/logo.png";
+  const inCart = ctx ? (await cartCourses()).length : 0;
+  const cart = inCart > 0 && (
+    <Link href="/carrito" aria-label={t(inCart === 1 ? "Carrito: {n} curso" : "Carrito: {n} cursos", { n: inCart })} className="relative rounded-lg border border-slate-300 px-2.5 py-1.5 hover:bg-slate-50">
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="9" cy="20" r="1.3" /><circle cx="18" cy="20" r="1.3" /><path d="M2 3h3l2.6 12.2h11L21 7H6" />
+      </svg>
+      <span aria-hidden="true" className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-600 px-1 text-xs font-bold text-white">{inCart}</span>
+    </Link>
+  );
 
   const links = (
     <>
@@ -53,8 +63,11 @@ export async function Header() {
           )}
           <span className="text-brand-gradient text-xl font-extrabold">{name}</span>
         </Link>
-        <nav className="hidden items-center gap-4 text-sm md:flex">{links}</nav>
-        <MobileMenu>{links}</MobileMenu>
+        <div className="flex items-center gap-4">
+          <nav className="hidden items-center gap-4 text-sm md:flex">{links}</nav>
+          {cart}
+          <MobileMenu>{links}</MobileMenu>
+        </div>
       </div>
       {ctx?.user && <GuidedTour role={ctx.isTenantAdmin ? "empresa" : instructor?.status === "approved" ? "maestro" : "alumno"} />}
     </header>

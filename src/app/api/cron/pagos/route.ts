@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isPayPalConfigured, PAYMENT_FIELDS, syncPayment, type PaymentRow } from "@/lib/paypal";
+import { isPayPalConfigured, syncOrder } from "@/lib/paypal";
 
 export const maxDuration = 60;
 
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ ok: false }, { status: 401 });
   if (!isPayPalConfigured()) return NextResponse.json({ ok: false }, { status: 503 });
   const admin = createAdminClient();
-  const query = () => admin.from("payments").select(PAYMENT_FIELDS).eq("provider", "paypal").order("checked_at", { ascending: true, nullsFirst: true }).limit(50);
+  const query = () => admin.from("payments").select("provider_order_id, status, created_at").eq("provider", "paypal").order("checked_at", { ascending: true, nullsFirst: true }).limit(50);
   const [open, paid] = await Promise.all([
     // Órdenes sin confirmar (también las reemplazadas por otra), salvo las que quizá se están pagando ahora.
     query().in("status", ["created", "cancelled"]).lt("created_at", ago(DAY / 24)).gt("created_at", ago(7 * DAY)),
@@ -28,25 +28,26 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false }, { status: 500 });
   }
 
-  const rows = [...open.data, ...paid.data] as PaymentRow[];
+  // Una compra de varios cursos tiene varias filas con la misma orden: se revisa una vez.
+  const rows = [...new Map([...open.data, ...paid.data].map((p) => [p.provider_order_id as string, p])).values()];
   let changed = 0;
   let failed = 0;
   for (let i = 0; i < rows.length; i += 5) {
     await Promise.all(
       rows.slice(i, i + 5).map(async (p) => {
         try {
-          const result = await syncPayment(admin, p);
+          const result = await syncOrder(admin, p.provider_order_id);
           // La orden venció o nadie la pagó en 3 días: se cierra para que no quede abierta.
           const stale = result.status === "none" && p.status === "created" && (result.expired || Date.parse(p.created_at) < Date.now() - 3 * DAY);
-          if (stale) await admin.from("payments").update({ status: "cancelled" }).eq("id", p.id).eq("status", "created");
+          if (stale) await admin.from("payments").update({ status: "cancelled" }).eq("provider_order_id", p.provider_order_id).eq("status", "created");
           if (result.status !== "none" && result.status !== "pending" && result.status !== p.status) {
             changed += 1;
-            console.warn(`payments reconcile: ${p.id} ${p.status} -> ${result.status}`);
+            console.warn(`payments reconcile: ${p.provider_order_id} ${p.status} -> ${result.status}`);
           }
-          await admin.from("payments").update({ checked_at: new Date().toISOString() }).eq("id", p.id);
+          await admin.from("payments").update({ checked_at: new Date().toISOString() }).eq("provider_order_id", p.provider_order_id);
         } catch (e) {
           failed += 1;
-          console.error(`payments reconcile failed: ${p.id}`, e instanceof Error ? e.message : e);
+          console.error(`payments reconcile failed: ${p.provider_order_id}`, e instanceof Error ? e.message : e);
         }
       }),
     );

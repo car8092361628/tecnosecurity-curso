@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isPayPalConfigured, orderOfCapture, refundPayment, syncPayment, toCents, verifyWebhook, type Capture } from "@/lib/paypal";
+import { isPayPalConfigured, orderOfCapture, refundOrder, syncOrder, verifyWebhook, type Capture, type Refund } from "@/lib/paypal";
 
 type WebhookEvent = {
   event_type?: string;
   resource?: Partial<Capture> & {
     supplementary_data?: { related_ids?: { order_id?: string } };
-    seller_payable_breakdown?: { total_refunded_amount?: { value: string } };
     links?: { rel: string; href: string }[];
   };
 };
@@ -29,24 +28,24 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     // En un reembolso el recurso es el reembolso; el enlace "up" apunta a la captura original.
     const captureId = r.links?.find((l) => l.rel === "up" && l.href.includes("/captures/"))?.href.split("/").pop() ?? r.id;
+    // Una compra puede tener varias filas (un curso por fila), todas con la misma orden.
     const find = async (column: "provider_order_id" | "provider_capture_id", value: string) => {
-      const { data, error } = await admin.from("payments").select("id, provider_order_id").eq(column, value).maybeSingle();
+      const { data, error } = await admin.from("payments").select("provider_order_id").eq(column, value).limit(1);
       if (error) throw new Error(error.message);
-      return data;
+      return (data[0]?.provider_order_id as string | undefined) ?? null;
     };
     let orderId = r.supplementary_data?.related_ids?.order_id ?? null;
-    let payment = orderId ? await find("provider_order_id", orderId) : captureId ? await find("provider_capture_id", captureId) : null;
-    if (!payment && !orderId && captureId) {
+    let ours = orderId ? await find("provider_order_id", orderId) : captureId ? await find("provider_capture_id", captureId) : null;
+    if (!ours && !orderId && captureId) {
       orderId = await orderOfCapture(captureId);
-      payment = orderId ? await find("provider_order_id", orderId) : null;
+      ours = orderId ? await find("provider_order_id", orderId) : null;
     }
     // Un cobro que no es de esta plataforma: no hay nada que hacer.
-    if (!payment) return NextResponse.json({ ok: true });
+    if (!ours) return NextResponse.json({ ok: true });
 
-    await syncPayment(admin, payment);
-    if (type === "PAYMENT.CAPTURE.REVERSED") await refundPayment(admin, payment.id, null);
-    const total = r.seller_payable_breakdown?.total_refunded_amount?.value;
-    if (type === "PAYMENT.CAPTURE.REFUNDED" && total) await refundPayment(admin, payment.id, toCents(total));
+    const refund = type === "PAYMENT.CAPTURE.REFUNDED" && r.id && r.id !== captureId && r.status && r.amount ? (r as Refund) : undefined;
+    await syncOrder(admin, ours, refund);
+    if (type === "PAYMENT.CAPTURE.REVERSED") await refundOrder(admin, ours, null);
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error("paypal webhook failed", type, e instanceof Error ? e.message : e);
