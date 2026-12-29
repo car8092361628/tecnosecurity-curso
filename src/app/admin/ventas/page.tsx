@@ -1,6 +1,6 @@
 import { requireAdmin } from "@/lib/auth";
 import { formatPrice, isPayPalConfigured } from "@/lib/paypal";
-import { deletePayout, recordPayout, setInstructorShare } from "./actions";
+import { deletePayout, recordPayout, refundSale, setInstructorShare } from "./actions";
 
 export const metadata = { title: "Ventas" };
 
@@ -8,12 +8,12 @@ type Balance = { instructor_id: string; display_name: string; payout_email: stri
 
 export default async function AdminSales({ searchParams }: PageProps<"/admin/ventas">) {
   const sp = await searchParams;
-  const { supabase, tenant } = await requireAdmin();
+  const { supabase, tenant, profile } = await requireAdmin();
   const [{ data: settings }, { data: payments }, { data: balances }, { data: payouts }] = await Promise.all([
     supabase.rpc("tenant_private", { p_tenant: tenant.id }).maybeSingle<{ instructor_share: number }>(),
     supabase
       .from("payments")
-      .select("id, course_title, amount_cents, instructor_cents, platform_cents, refunded_cents, status, provider_order_id, completed_at, created_at")
+      .select("id, course_title, amount_cents, instructor_cents, platform_cents, refunded_cents, status, provider, provider_order_id, completed_at, created_at")
       .eq("tenant_id", tenant.id)
       .in("status", ["completed", "refunded", "failed"])
       .order("created_at", { ascending: false })
@@ -22,6 +22,10 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
     supabase.from("payouts").select("id, instructor_id, amount_cents, note, paid_at").eq("tenant_id", tenant.id).order("paid_at", { ascending: false }).limit(100),
   ]);
   const completed = (payments ?? []).filter((p) => p.status === "completed");
+  // Los cursos comprados juntos en el carrito comparten la orden.
+  const perOrder = new Map<string, number>();
+  for (const p of payments ?? []) perOrder.set(p.provider_order_id, (perOrder.get(p.provider_order_id) ?? 0) + 1);
+  const canRefund = Boolean(profile?.is_super_admin) && isPayPalConfigured();
   const total = completed.reduce((s, p) => s + p.amount_cents - p.refunded_cents, 0);
   const platform = completed.reduce((s, p) => s + p.platform_cents, 0);
   const list = ((balances ?? []) as Balance[]).filter((b) => Number(b.earned_cents) > 0 || Number(b.paid_cents) > 0);
@@ -84,6 +88,7 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
 
       <section>
         <h2 className="text-xl font-bold">Últimas ventas</h2>
+        <p className="mt-1 text-sm text-slate-500">Cada curso es una venta. Si se compraron varios juntos, comparten la orden de PayPal.{canRefund && " Para devolver el dinero de un curso, hazlo aquí con «Devolver»: así se quita solo ese curso."}</p>
         <div className="card mt-3 overflow-x-auto p-0">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-slate-500"><tr><th className="p-3">Fecha</th><th className="p-3">Curso</th><th className="p-3">Estado</th><th className="p-3 text-right">Precio</th><th className="p-3 text-right">Instructor</th><th className="p-3 text-right">Plataforma</th><th className="p-3">Orden PayPal</th></tr></thead>
@@ -96,7 +101,20 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
                   <td className="p-3 text-right">{formatPrice(p.amount_cents)}</td>
                   <td className="p-3 text-right">{formatPrice(p.instructor_cents)}</td>
                   <td className="p-3 text-right">{formatPrice(p.platform_cents)}</td>
-                  <td className="p-3 font-mono text-xs text-slate-500">{p.provider_order_id}</td>
+                  <td className="p-3 text-xs text-slate-500">
+                    <span className="font-mono">{p.provider_order_id}</span>
+                    {(perOrder.get(p.provider_order_id) ?? 0) > 1 && <span className="block">Carrito de {perOrder.get(p.provider_order_id)} cursos</span>}
+                    {canRefund && p.provider === "paypal" && p.status === "completed" && p.amount_cents > p.refunded_cents && (
+                      <details className="mt-1">
+                        <summary className="cursor-pointer text-red-600 hover:underline">Devolver</summary>
+                        <form action={refundSale} className="mt-1 space-y-1">
+                          <input type="hidden" name="id" value={p.id} />
+                          <p>Se devolverán {formatPrice(p.amount_cents - p.refunded_cents)} al alumno y perderá el acceso a este curso. No se puede deshacer.</p>
+                          <button className="rounded border border-red-300 px-2 py-1 font-semibold text-red-700 hover:bg-red-50">Sí, devolver el dinero</button>
+                        </form>
+                      </details>
+                    )}
+                  </td>
                 </tr>
               ))}
               {(payments ?? []).length === 0 && <tr><td colSpan={7} className="p-4 text-slate-500">Todavía no hay ventas.</td></tr>}

@@ -7,8 +7,8 @@ import { PayPalCheckout } from "@/components/paypal-checkout";
 
 type Applied = { code: string; label: string; finalCents: number; finalLabel: string };
 
-/** Precio, cupón de descuento y pago. El servidor valida el cupón y calcula el precio final. */
-export function CourseCheckout({ courseId, clientId, paypalLocale, priceLabel }: { courseId: string; clientId: string | null; paypalLocale: string; priceLabel: string }) {
+/** Precio, cupón de descuento y pago de un curso o de todo el carrito. El servidor valida el cupón y calcula el precio final. */
+export function CourseCheckout({ courseIds, clientId, paypalLocale, priceLabel }: { courseIds: string[]; clientId: string | null; paypalLocale: string; priceLabel: string }) {
   const { t } = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -21,7 +21,7 @@ export function CourseCheckout({ courseId, clientId, paypalLocale, priceLabel }:
     e.preventDefault();
     setBusy(true);
     setMessage("");
-    const res = await fetch("/api/cupones/validar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseId, code }) });
+    const res = await fetch("/api/cupones/validar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseIds, code }) });
     const data = (await res.json()) as Partial<Applied> & { error?: string };
     setBusy(false);
     if (!res.ok || !data.code) return setMessage(data.error ?? t("No se pudo revisar el cupón."));
@@ -32,7 +32,7 @@ export function CourseCheckout({ courseId, clientId, paypalLocale, priceLabel }:
     if (!applied) return;
     setBusy(true);
     setMessage("");
-    const res = await fetch("/api/cupones/canjear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseId, code: applied.code }) });
+    const res = await fetch("/api/cupones/canjear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseIds, code: applied.code }) });
     const data = (await res.json()) as { redirect?: string; error?: string };
     if (res.ok && data.redirect) {
       router.push(data.redirect);
@@ -80,7 +80,7 @@ export function CourseCheckout({ courseId, clientId, paypalLocale, priceLabel }:
       {applied?.finalCents === 0 ? (
         <button type="button" className="btn-light" disabled={busy} onClick={redeem}>{busy ? t("Inscribiendo…") : t("Inscribirme gratis con el cupón")}</button>
       ) : clientId ? (
-        <PayPalCheckout locale={paypalLocale} key={applied?.code ?? "sin-cupon"} courseId={courseId} clientId={clientId} couponCode={applied?.code} />
+        <PayPalCheckout locale={paypalLocale} key={applied?.code ?? "sin-cupon"} courseIds={courseIds} clientId={clientId} couponCode={applied?.code} />
       ) : (
         <p className="rounded bg-white/15 px-3 py-2 text-sm">{t("Las compras se habilitarán muy pronto.")}</p>
       )}
