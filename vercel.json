@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "conciliar-pagos": {
+      "schedule": "0 9 * * *",
+      "path": "/api/cron/pagos",
+      "requestMethod": "GET"
+    }
+  }
+}

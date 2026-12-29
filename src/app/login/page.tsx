@@ -1,5 +1,6 @@
 import { getT, pageMetadata } from "@/i18n/server";
 import Link from "next/link";
+import { safePath } from "@/lib/safe-path";
 import { signIn, signInWithProvider, signUp } from "./actions";
 import { enabledOAuthProviders } from "@/lib/oauth";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
@@ -11,7 +12,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { t } = await getT();
   const sp = await searchParams;
   const mode = sp.mode === "registro" ? "registro" : "entrar";
-  const next = typeof sp.next === "string" ? sp.next : "/";
+  const next = safePath(sp.next);
   const error = typeof sp.error === "string" ? sp.error : null;
   const info = typeof sp.info === "string" ? sp.info : null;
   const fromNext = next.startsWith("/registro/instructor") ? "instructor" : next.startsWith("/registro/empresa") ? "empresa" : null;

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { safePath } from "@/lib/safe-path";
 import { DEFAULT_TENANT_SLUG, SITE_COOKIE } from "@/lib/tenant";
 
 /**
@@ -8,8 +9,7 @@ import { DEFAULT_TENANT_SLUG, SITE_COOKIE } from "@/lib/tenant";
  */
 export async function GET(request: NextRequest, ctx: RouteContext<"/e/[slug]">) {
   const { slug } = await ctx.params;
-  const nextParam = request.nextUrl.searchParams.get("next") ?? "/";
-  const next = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/";
+  const next = safePath(request.nextUrl.searchParams.get("next"));
   const response = NextResponse.redirect(new URL(next, request.url));
 
   if (slug === DEFAULT_TENANT_SLUG || !/^[a-z0-9-]+$/.test(slug)) {

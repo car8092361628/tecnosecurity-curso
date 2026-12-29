@@ -15,7 +15,7 @@ export const formatPrice = (cents: number, currency = "USD", lang: Lang = "es") 
   cents === 0 ? translate(lang, "Gratis") : new Intl.NumberFormat(DATE_LOCALE[lang], { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(cents / 100) + (currency === "USD" ? " USD" : "");
 
 const toValue = (cents: number) => (cents / 100).toFixed(2);
-const toCents = (value: string) => Math.round(Number.parseFloat(value) * 100);
+export const toCents = (value: string) => Math.round(Number.parseFloat(value) * 100);
 
 async function accessToken() {
   const auth = Buffer.from(`${process.env.PAYPAL_CLIENT_ID}:${process.env.PAYPAL_CLIENT_SECRET}`).toString("base64");
@@ -63,7 +63,8 @@ export async function createPayPalOrder(opts: { amountCents: number; currency: s
 }
 
 export type Capture = { id: string; status: string; amount: { currency_code: string; value: string }; custom_id?: string };
-type OrderResponse = { id: string; status: string; purchase_units?: { custom_id?: string; payments?: { captures?: Capture[] } }[] };
+type OrderResponse = { id: string; status: string; purchase_units?: { custom_id?: string; payments?: { captures?: Capture[]; refunds?: Refund[] } }[] };
+type Refund = { id: string; status: string; amount: { currency_code: string; value: string } };
 
 export async function capturePayPalOrder(orderId: string) {
   return call<OrderResponse>(`/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`, { method: "POST", body: {}, requestId: `capture-${orderId}` });
@@ -77,6 +78,17 @@ export function firstCapture(order: OrderResponse) {
   const unit = order.purchase_units?.[0];
   const capture = unit?.payments?.captures?.[0];
   return capture ? { ...capture, custom_id: capture.custom_id ?? unit?.custom_id } : null;
+}
+
+/** Orden a la que pertenece una captura (para avisos de una captura que aún no conocemos). */
+export async function orderOfCapture(captureId: string) {
+  const { ok, status, data } = await call<{ supplementary_data?: { related_ids?: { order_id?: string } }; links?: { rel: string; href: string }[] }>(
+    `/v2/payments/captures/${encodeURIComponent(captureId)}`,
+    { method: "GET" },
+  );
+  if (!ok && status !== 404) throw new Error(`PayPal capture ${status}`);
+  const up = data.links?.find((l) => l.rel === "up" && l.href.includes("/checkout/orders/"))?.href.split("/").pop();
+  return data.supplementary_data?.related_ids?.order_id ?? up ?? null;
 }
 
 /** Comprueba con PayPal que un aviso (webhook) es auténtico. */
@@ -97,51 +109,51 @@ export async function verifyWebhook(headers: Headers, event: unknown) {
   return ok && data.verification_status === "SUCCESS";
 }
 
-type PaymentRow = { id: string; tenant_id: string; course_id: string | null; user_id: string | null; status: string; amount_cents: number; currency: string };
+export const PAYMENT_FIELDS = "id, provider_order_id, status, amount_cents, currency, created_at";
+export type PaymentRow = { id: string; provider_order_id: string; status: string; amount_cents: number; currency: string; created_at: string };
+
+const CHARGED = new Set(["COMPLETED", "PARTIALLY_REFUNDED", "REFUNDED"]);
 
 /**
- * Marca un pago como completado si la captura de PayPal coincide en monto y moneda,
- * reparte la comisión e inscribe al alumno. Es seguro llamarlo varias veces.
+ * Registra un cobro de PayPal. La base comprueba el monto, marca el pago, reparte la comisión, gasta el cupón e
+ * inscribe al alumno en una sola operación: queda todo o nada. Es seguro llamarlo varias veces.
+ * Devuelve el estado final del pago ("completed", "refunded", "failed", "amount") o "pending" si no se ha cobrado.
  */
-export async function fulfillPayment(admin: SupabaseClient, payment: PaymentRow, capture: Capture) {
-  if (payment.status === "completed") return { ok: true as const };
-  if (capture.status !== "COMPLETED") return { ok: false as const, reason: "pending" };
-  if (capture.amount.currency_code !== payment.currency || toCents(capture.amount.value) !== payment.amount_cents) {
-    await admin.from("payments").update({ status: "failed", provider_capture_id: capture.id }).eq("id", payment.id);
-    return { ok: false as const, reason: "amount" };
+export async function fulfillPayment(admin: SupabaseClient, paymentId: string, capture: Capture): Promise<string> {
+  if (!CHARGED.has(capture.status)) return "pending";
+  const { data, error } = await admin.rpc("complete_payment", {
+    p_payment: paymentId,
+    p_capture: capture.id,
+    p_currency: capture.amount.currency_code,
+    p_amount_cents: toCents(capture.amount.value),
+  });
+  if (error) throw new Error(`complete_payment: ${error.message}`);
+  if (data === "amount") console.error(`payment ${paymentId}: el cobro ${capture.id} no coincide con el precio`);
+  return data as string;
+}
+
+/** Anota el total devuelto hasta ahora (null = todo). Un reembolso parcial no quita la inscripción. */
+export async function refundPayment(admin: SupabaseClient, paymentId: string, totalCents: number | null): Promise<string> {
+  const { data, error } = await admin.rpc("refund_payment", { p_payment: paymentId, p_total_refunded_cents: totalCents });
+  if (error) throw new Error(`refund_payment: ${error.message}`);
+  return data as string;
+}
+
+/**
+ * Pone un pago al día con lo que PayPal dice ahora mismo de su orden: cobro y reembolsos.
+ * "none" = la orden no tiene ningún cobro. Lanza un error si PayPal o la base no responden, para reintentar.
+ */
+export async function syncPayment(admin: SupabaseClient, payment: Pick<PaymentRow, "id" | "provider_order_id">) {
+  const { ok, status, data } = await getPayPalOrder(payment.provider_order_id);
+  if (status === 404) return { status: "none", expired: true, order: null };
+  if (!ok) throw new Error(`PayPal order ${status}`);
+  const capture = firstCapture(data);
+  if (!capture) return { status: "none", expired: false, order: data };
+  let result = await fulfillPayment(admin, payment.id, capture);
+  if (result === "completed" && capture.status !== "COMPLETED") {
+    const refunds = (data.purchase_units?.[0]?.payments?.refunds ?? []).filter((r) => r.status === "COMPLETED");
+    const total = refunds.reduce((sum, r) => sum + toCents(r.amount.value), 0);
+    result = await refundPayment(admin, payment.id, capture.status === "REFUNDED" ? null : total);
   }
-  const [{ data: course }, { data: tenant }] = await Promise.all([
-    admin.from("courses").select("instructor_id").eq("id", payment.course_id ?? "").maybeSingle(),
-    admin.from("tenants").select("instructor_share").eq("id", payment.tenant_id).maybeSingle(),
-  ]);
-  const instructorId = course?.instructor_id ?? null;
-  const share = instructorId ? (tenant?.instructor_share ?? 70) : 0;
-  const instructorCents = Math.floor((payment.amount_cents * share) / 100);
-  const { data: updated, error } = await admin
-    .from("payments")
-    .update({
-      status: "completed",
-      provider_capture_id: capture.id,
-      instructor_id: instructorId,
-      instructor_share: share,
-      instructor_cents: instructorCents,
-      platform_cents: payment.amount_cents - instructorCents,
-      completed_at: new Date().toISOString(),
-    })
-    .eq("id", payment.id)
-    .neq("status", "completed")
-    .select("id");
-  if (error) return { ok: false as const, reason: "db" };
-  // El cupón cuenta como usado solo cuando el pago se confirma (y una sola vez por pago).
-  // Consulta aparte: si aún no se ejecutó cupones.sql, falla sin afectar el pago.
-  if (updated?.length) {
-    const { data: withCoupon } = await admin.from("payments").select("coupon_id").eq("id", payment.id).maybeSingle();
-    if (withCoupon?.coupon_id) await admin.rpc("redeem_coupon", { p_coupon: withCoupon.coupon_id });
-  }
-  if (payment.user_id && payment.course_id) {
-    await admin
-      .from("enrollments")
-      .upsert({ user_id: payment.user_id, course_id: payment.course_id, tenant_id: payment.tenant_id }, { ignoreDuplicates: true });
-  }
-  return { ok: true as const };
+  return { status: result, expired: false, order: data };
 }

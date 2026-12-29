@@ -13,7 +13,6 @@ type InstructorRow = {
   headline: string;
   bio: string;
   photo_url: string | null;
-  payout_email: string | null;
   tenants: { slug: string; name: string } | null;
 };
 
@@ -23,7 +22,7 @@ export async function getOnboarding(supabase: SupabaseClient, userId: string): P
     supabase.from("memberships").select("tenant_id").eq("user_id", userId).eq("role", "admin"),
     supabase
       .from("instructors")
-      .select("tenant_id, headline, bio, photo_url, payout_email, tenants(slug, name)")
+      .select("tenant_id, headline, bio, photo_url, tenants(slug, name)")
       .eq("user_id", userId)
       .eq("status", "approved"),
   ]);
@@ -61,9 +60,11 @@ export async function getOnboarding(supabase: SupabaseClient, userId: string): P
   const instructors = await Promise.all(
     ((instructorData ?? []) as unknown as InstructorRow[]).map(async (i): Promise<Track> => {
       const slug = i.tenants?.slug ?? "";
-      const [{ count: courses }, { count: sent }] = await Promise.all([
+      const [{ count: courses }, { count: sent }, { data: balances }] = await Promise.all([
         supabase.from("courses").select("id", { count: "exact", head: true }).eq("tenant_id", i.tenant_id).eq("instructor_id", userId),
         supabase.from("courses").select("id", { count: "exact", head: true }).eq("tenant_id", i.tenant_id).eq("instructor_id", userId).in("review_status", ["review", "approved"]),
+        // El correo de PayPal no se lee de la tabla pública: la función lo entrega solo a su dueño.
+        supabase.rpc("instructor_balances", { p_tenant: i.tenant_id }),
       ]);
       const go = (path: string) => siteLink(slug, path);
       return {
@@ -73,7 +74,7 @@ export async function getOnboarding(supabase: SupabaseClient, userId: string): P
         steps: [
           { title: "Agrega tu foto", text: "Los alumnos confían más en un instructor con rostro.", done: Boolean(i.photo_url), href: go("/ensenar"), action: "Agregar foto" },
           { title: "Completa tu perfil", text: "Un titular corto y una biografía de al menos 100 caracteres.", done: i.headline.trim() !== "" && i.bio.trim().length >= 100, href: go("/ensenar"), action: "Editar perfil" },
-          { title: "Configura tu PayPal", text: "El correo de PayPal donde recibirás tus pagos.", done: Boolean(i.payout_email), href: go("/instructor/ventas"), action: "Configurar" },
+          { title: "Configura tu PayPal", text: "El correo de PayPal donde recibirás tus pagos.", done: ((balances ?? []) as { instructor_id: string; payout_email: string | null }[]).some((b) => b.instructor_id === userId && b.payout_email), href: go("/instructor/ventas"), action: "Configurar" },
           { title: "Crea tu primer curso", text: "Arma las secciones y sube tus lecciones.", done: (courses ?? 0) > 0, href: go("/instructor"), action: "Crear curso" },
           { title: "Envía tu curso a revisión", text: "Lo revisamos y, si está bien, se publica en el catálogo.", done: (sent ?? 0) > 0, href: go("/instructor"), action: "Ver mis cursos" },
         ],

@@ -398,6 +398,11 @@ export const en = {
   "PayPal no confirmó el pago. No se te cobró.": "PayPal didn't confirm the payment. You were not charged.",
   "Tu pago está en revisión en PayPal. Te inscribiremos apenas se confirme.": "Your payment is under review at PayPal. We'll enroll you as soon as it's confirmed.",
   "Hubo un problema al confirmar el pago. Escríbenos y lo revisamos.": "There was a problem confirming the payment. Write to us and we'll look into it.",
+  "Esta orden ya no es válida. Recarga la página e inténtalo de nuevo.": "This order is no longer valid. Reload the page and try again.",
+  "Ya estás inscrito en este curso. No se te cobró.": "You are already enrolled in this course. You were not charged.",
+  "Ya recibimos tu pago. Recarga la página para entrar al curso.": "We already received your payment. Reload the page to open the course.",
+  "Los cursos de esta empresa son solo para sus miembros.": "This company's courses are for its members only.",
+  "Este curso es solo para miembros de la empresa.": "This course is for members of the company only.",
 };
 
 export type MessageKey = keyof typeof en;

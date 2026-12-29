@@ -38,6 +38,8 @@ drop policy if exists "admin borra cupones" on public.coupons;
 create policy "admin borra cupones" on public.coupons for delete using (public.is_tenant_admin(tenant_id));
 revoke all on public.coupons from anon;
 grant select, insert, update, delete on public.coupons to authenticated;
+-- El servidor valida el código (service_role).
+grant select on public.coupons to service_role;
 
 -- El contador de usos no lo cambia el administrador a mano (solo el servidor al confirmar una compra).
 create or replace function public.protect_coupon_uses()

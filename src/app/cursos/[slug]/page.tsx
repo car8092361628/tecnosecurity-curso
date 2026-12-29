@@ -3,7 +3,7 @@ import type { MessageKey } from "@/i18n/packs/en";
 import type { Metadata } from "next";
 import { RichText } from "@/components/rich-text";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/setup-notice";
@@ -13,6 +13,7 @@ import { formatMinutes, KIND_ICON, KIND_LABEL, orderCurriculum, type SyllabusRow
 import { enroll, saveReview, deleteReview } from "./actions";
 import { CourseCheckout } from "@/components/course-checkout";
 import { formatPrice, isPayPalConfigured } from "@/lib/paypal";
+import { DEFAULT_TENANT_SLUG } from "@/lib/tenant";
 import { tenantCourses } from "@/lib/tenant-courses";
 
 const LEVEL: Record<string, MessageKey> = { principiante: "Principiante", intermedio: "Intermedio", avanzado: "Avanzado", todos: "Todos los niveles" };
@@ -67,6 +68,8 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
     .in("id", ids)
     .eq("slug", slug)
     .maybeSingle();
+  // El enlace a un curso interno de una empresa funciona después de entrar.
+  if (!course && !user && tenant.slug !== DEFAULT_TENANT_SLUG) redirect(`/login?next=${encodeURIComponent(`/cursos/${slug}`)}`);
   if (!course) notFound();
   // Los cursos que la empresa tiene con licencia son gratis para sus miembros: el precio solo aplica en la empresa dueña.
   if (course.tenant_id !== tenant.id) course.price_cents = 0;

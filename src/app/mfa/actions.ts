@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { cleanCode, mfaState, safePath, verifiedTotp } from "@/lib/mfa";
+import { cleanCode, mfaState, verifiedTotp } from "@/lib/mfa";
+import { safePath } from "@/lib/safe-path";
 
 /** Segundo paso al entrar: código de 6 dígitos de la app autenticadora. */
 export async function verifyMfa(formData: FormData) {

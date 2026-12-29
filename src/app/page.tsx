@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/setup-notice";
 import { getTenant, type Tenant } from "@/lib/tenant";
+import { EmptyCatalog } from "@/components/empty-catalog";
 import { CourseCard, type CourseCardData } from "@/components/course-card";
 import { withCatalogData } from "@/lib/catalog";
 import { tenantCourses, withLicensePrice } from "@/lib/tenant-courses";
@@ -69,7 +70,7 @@ export default async function Home() {
         {!isSupabaseConfigured() ? (
           <SetupNotice />
         ) : courses.length === 0 ? (
-          <p className="mt-4 text-slate-600">{t("Pronto publicaremos los primeros cursos.")}</p>
+          <EmptyCatalog next="/">{t("Pronto publicaremos los primeros cursos.")}</EmptyCatalog>
         ) : (
           <div className="mt-8 grid gap-6 md:grid-cols-3">
             {courses.map((c) => <CourseCard key={c.id} c={c} />)}
