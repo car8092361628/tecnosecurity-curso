@@ -13,7 +13,7 @@ export const LANG_NAME: Record<Lang, string> = { es: "Español", en: "English", 
 /** Código para fechas y precios. */
 export const DATE_LOCALE: Record<Lang, string> = { es: "es", en: "en", pt: "pt-BR", fr: "fr" };
 
-/** Código para PayPal y las vistas previas de enlaces. */
+/** Código para las vistas previas de enlaces y, como base, para PayPal. */
 export const LOCALE_TAG: Record<Lang, string> = { es: "es_ES", en: "en_US", pt: "pt_BR", fr: "fr_FR" };
 
 /** Cookie con el idioma elegido a mano; manda sobre el país. */
@@ -61,4 +61,18 @@ export function pickLang(v: { cookie?: string | null; country?: string | null; a
   if (isLang(v.cookie)) return v.cookie;
   if (BOT.test(v.userAgent ?? "")) return DEFAULT_LANG;
   return langForCountry(v.country) ?? langForBrowser(v.accept) ?? DEFAULT_LANG;
+}
+
+// Países que acepta el botón de PayPal en español (un país fuera de la lista hace fallar su carga).
+const PAYPAL_ES = "ES MX GT HN SV NI CR PA DO CO VE EC PE BO CL AR UY PY US".split(" ");
+
+/**
+ * Idioma y país para la ventana de pago de PayPal: el país que propone en el formulario de tarjeta sale de aquí.
+ * En español sin país conocido se usa República Dominicana, donde está la cuenta que cobra.
+ */
+export function paypalLocale(lang: Lang, country: string | null | undefined): string {
+  const c = country?.trim().toUpperCase() ?? "";
+  if (lang === "es") return `es_${PAYPAL_ES.includes(c) ? c : "DO"}`;
+  if (lang === "pt" && c === "PT") return "pt_PT";
+  return LOCALE_TAG[lang];
 }

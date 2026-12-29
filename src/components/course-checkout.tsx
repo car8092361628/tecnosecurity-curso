@@ -8,7 +8,7 @@ import { PayPalCheckout } from "@/components/paypal-checkout";
 type Applied = { code: string; label: string; finalCents: number; finalLabel: string };
 
 /** Precio, cupón de descuento y pago. El servidor valida el cupón y calcula el precio final. */
-export function CourseCheckout({ courseId, clientId, priceLabel }: { courseId: string; clientId: string | null; priceLabel: string }) {
+export function CourseCheckout({ courseId, clientId, paypalLocale, priceLabel }: { courseId: string; clientId: string | null; paypalLocale: string; priceLabel: string }) {
   const { t } = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -80,7 +80,7 @@ export function CourseCheckout({ courseId, clientId, priceLabel }: { courseId: s
       {applied?.finalCents === 0 ? (
         <button type="button" className="btn-light" disabled={busy} onClick={redeem}>{busy ? t("Inscribiendo…") : t("Inscribirme gratis con el cupón")}</button>
       ) : clientId ? (
-        <PayPalCheckout key={applied?.code ?? "sin-cupon"} courseId={courseId} clientId={clientId} couponCode={applied?.code} />
+        <PayPalCheckout locale={paypalLocale} key={applied?.code ?? "sin-cupon"} courseId={courseId} clientId={clientId} couponCode={applied?.code} />
       ) : (
         <p className="rounded bg-white/15 px-3 py-2 text-sm">{t("Las compras se habilitarán muy pronto.")}</p>
       )}

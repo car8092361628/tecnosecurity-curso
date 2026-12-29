@@ -1,4 +1,4 @@
-import { getT } from "@/i18n/server";
+import { getPayPalLocale, getT } from "@/i18n/server";
 import type { MessageKey } from "@/i18n/packs/en";
 import type { Metadata } from "next";
 import { RichText } from "@/components/rich-text";
@@ -174,7 +174,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
             ) : enrolled || !course.published ? (
               startHref && <Link href={startHref} className="btn-light">{done.size ? t("Continuar") : t("Empezar curso")}</Link>
             ) : course.price_cents > 0 ? (
-              <CourseCheckout courseId={course.id} clientId={paypalClientId} priceLabel={formatPrice(course.price_cents, course.currency, lang)} />
+              <CourseCheckout courseId={course.id} clientId={paypalClientId} paypalLocale={await getPayPalLocale()} priceLabel={formatPrice(course.price_cents, course.currency, lang)} />
             ) : (
               <form action={enroll}>
                 <input type="hidden" name="slug" value={slug} />
