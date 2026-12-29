@@ -106,6 +106,7 @@ export function CourseEditor({
         </div>
         <div className="flex gap-2">
           <Link className="btn" href={`${base}/examen`}>Examen final</Link>
+          <Link className="btn-secondary" href={`${base}/idiomas`}>Idiomas</Link>
           <Link className="btn-secondary" href={`${base}/calificaciones`}>Calificaciones</Link>
           {course.published && <Link className="btn-secondary" href={`/cursos/${course.slug}`}>Ver en el sitio</Link>}
         </div>
@@ -154,7 +155,7 @@ export function CourseEditor({
           </select>
         </div>
         <div><label className="label">Duración aproximada (horas)</label><input className="input" name="estimated_hours" type="number" min={1} max={1000} defaultValue={course.estimated_hours ?? ""} /></div>
-        <div><label className="label">Idioma</label><input className="input" name="language" defaultValue={course.language} /></div>
+        <div><label className="label">Idioma original</label><input className="input" name="language" defaultValue={course.language} /></div>
         <div>
           <label className="label">Precio en dólares (0 = gratis)</label>
           <input className="input" name="price" type="number" min={0} max={10000} step="0.01" defaultValue={(course.price_cents / 100).toFixed(2)} />

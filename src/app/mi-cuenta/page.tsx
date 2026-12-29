@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { OnboardingBanner } from "@/components/onboarding-banner";
 import { MODALITY_LABEL, certificateStatus, formatDate } from "@/lib/certificates";
 import { tenantCourses } from "@/lib/tenant-courses";
+import { localizeCourses } from "@/lib/course-translations";
 import { publicVerifyUrl, siteLink } from "@/lib/tenant";
 import { acceptInvitation } from "@/app/invitaciones/actions";
 
@@ -35,16 +36,18 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
   const offered = new Set(ids);
   const { data: progress } = await supabase
     .from("progress")
-    .select("lesson_id, lessons(course_id, courses(slug, title))")
+    .select("lesson_id, lessons(course_id, courses(id, slug, title, language))")
     .eq("user_id", user.id);
-  const courses = new Map<string, { slug: string; title: string; done: number }>();
-  for (const p of (progress ?? []) as unknown as { lessons: { course_id: string; courses: { slug: string; title: string } } | null }[]) {
+  const courses = new Map<string, { id: string; slug: string; title: string; language: string | null; done: number }>();
+  for (const p of (progress ?? []) as unknown as { lessons: { course_id: string; courses: { id: string; slug: string; title: string; language: string | null } } | null }[]) {
     const c = p.lessons?.courses;
     if (!c || !offered.has(p.lessons!.course_id)) continue;
-    const entry = courses.get(c.slug) ?? { slug: c.slug, title: c.title, done: 0 };
+    const entry = courses.get(c.slug) ?? { ...c, done: 0 };
     entry.done += 1;
     courses.set(c.slug, entry);
   }
+
+  const myCourses = await localizeCourses(supabase, lang, [...courses.values()]);
 
   const { data: certificates } = await supabase
     .from("certificates")
@@ -103,7 +106,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/mi-cuent
         <p className="mt-2 text-slate-600">{t("Aún no empiezas ningún curso.")} <Link className="font-semibold text-brand-700" href="/cursos">{t("Ver cursos")}</Link></p>
       ) : (
         <ul className="mt-4 grid gap-3 md:grid-cols-2">
-          {[...courses.values()].map((c) => (
+          {myCourses.map((c) => (
             <li key={c.slug} className="card">
               <Link href={`/cursos/${c.slug}`} className="font-bold hover:text-brand-700">{c.title}</Link>
               <p className="text-sm text-slate-500">{t(c.done === 1 ? "{n} lección vista" : "{n} lecciones vistas", { n: c.done })}</p>
