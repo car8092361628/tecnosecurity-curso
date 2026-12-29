@@ -19,7 +19,7 @@ jobs:
       - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npm run lint
-      - run: node --experimental-strip-types --test tests/safe-path.test.mjs
+      - run: node --experimental-strip-types --test tests/*.test.mjs
       - run: npx next build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://ejemplo.supabase.co
@@ -50,28 +50,28 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/auth_stub.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/storage_stub.sql
           for pass in 1 2; do
-            for f in schema multiempresa examenes instructores catalogo creador empresas evaluacion panel cobros contacto registro academico roles-marca validaciones mejoras 01_permisos 02_inscripciones_examenes 03_invitaciones_y_permisos 04_correo_verificado_y_mfa 05_pagos_y_datos_publicos; do
+            for f in $(grep -v '^#' supabase/orden.txt); do
               [ "$pass" = 2 ] && [ "$f" = schema ] && continue
               echo "== $f (pasada $pass)"
               psql -v ON_ERROR_STOP=1 -q -f supabase/$f.sql
             done
           done
-          echo "== curso-ejemplo (dos veces)"
-          psql -v ON_ERROR_STOP=1 -q -f supabase/curso-ejemplo.sql
-          psql -v ON_ERROR_STOP=1 -q -f supabase/curso-ejemplo.sql
-
-      - name: Validar controles de acceso SQL
-        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/03_pruebas_aisladas.sql
-
-      - name: Validar invitaciones, funciones privilegiadas y archivos
-        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/04_pruebas_invitaciones.sql
-
-      - name: Validar correo verificado y segundo factor
-        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/05_pruebas_correo_y_mfa.sql
-
-      - name: Validar pagos, cursos internos y datos reservados (sin y con cupones)
-        run: |
-          psql -v ON_ERROR_STOP=1 -f supabase/tests/06_pruebas_pagos_y_datos.sql
-          for f in cupones certificado-empresa 05_pagos_y_datos_publicos tests/06_pruebas_pagos_y_datos; do
+          for f in curso-ejemplo curso-ejemplo curso-como-usar curso-como-usar; do
+            echo "== $f"
             psql -v ON_ERROR_STOP=1 -q -f supabase/$f.sql
           done
+          # Un SQL nuevo que nadie agregó a orden.txt no se probaría.
+          for f in supabase/*.sql; do
+            n=$(basename "$f" .sql)
+            case "$n" in curso-ejemplo|curso-como-usar|huella) ;; *) grep -qx "$n" supabase/orden.txt || { echo "Falta $n en supabase/orden.txt"; exit 1; } ;; esac
+          done
+
+      - name: Pruebas de seguridad de la base
+        run: |
+          for t in supabase/tests/0*.sql; do
+            echo "== $t"
+            psql -v ON_ERROR_STOP=1 -q -f "$t"
+          done
+
+      - name: Huella de la base (para comparar con Staging y producción)
+        run: psql -v ON_ERROR_STOP=1 -f supabase/huella.sql

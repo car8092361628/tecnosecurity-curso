@@ -26,6 +26,12 @@ function loadSdk(clientId: string, lang: Lang) {
     const s = document.createElement("script");
     s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture&components=buttons&locale=${LOCALE_TAG[lang]}`;
     s.async = true;
+    // PayPal reutiliza el código de un solo uso de la página para sus propios scripts (ver src/lib/csp.ts).
+    const nonce = document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce;
+    if (nonce) {
+      s.nonce = nonce;
+      s.setAttribute("data-csp-nonce", nonce);
+    }
     s.onload = () => (window.paypal ? resolve(window.paypal) : reject(new Error("PayPal no cargó")));
     s.onerror = () => { sdkPromise = null; reject(new Error("PayPal no cargó")); };
     document.head.appendChild(s);

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
+import { fileLooksRight } from "@/lib/file-check";
 import { attachAcademicDocument } from "@/app/mi-cuenta/formacion/actions";
 import { ACADEMIC_BUCKET } from "@/lib/academico";
 
@@ -17,6 +18,7 @@ export function AcademicDocUpload({ userId, recordId, hasDocument }: { userId: s
     e.target.value = "";
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) return setError("El archivo pesa más de 5 MB.");
+    if (!(await fileLooksRight(file))) return setError("El archivo no es un PDF o una imagen válida.");
     setBusy(true);
     setError("");
     const safe = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-80) || "documento";

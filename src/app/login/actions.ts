@@ -90,8 +90,12 @@ export async function signUp(formData: FormData) {
       ? "Se enviaron demasiados correos en poco tiempo. Espera unos minutos e inténtalo de nuevo."
       : /security purposes/i.test(error.message)
         ? "Espera un minuto antes de intentarlo de nuevo."
-        : error.message;
-    redirect(`/login?mode=registro&role=${encodeURIComponent(role)}&error=${encodeURIComponent(msg)}`);
+        : error.code === "weak_password"
+          ? "Elige una contraseña más segura, de al menos 8 caracteres."
+          : "No se pudo crear la cuenta. Revisa tus datos o entra si ya tienes una.";
+    // El detalle queda solo en el registro del servidor: podría revelar si un correo ya existe.
+    console.warn("sign up failed", error.code ?? error.status);
+    redirect(`/login?mode=registro&role=${encodeURIComponent(role)}&error=${encodeURIComponent(t(msg))}`);
   }
   if (!data.session) {
     // La cuenta queda pendiente hasta escribir el código que llegó al correo (o abrir el enlace).
