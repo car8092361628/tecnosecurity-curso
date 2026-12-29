@@ -1,7 +1,6 @@
 "use client";
 
 import { useT } from "@/components/i18n-provider";
-import { LOCALE_TAG, type Lang } from "@/i18n/config";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -20,11 +19,11 @@ declare global {
 }
 
 let sdkPromise: Promise<PayPalSDK> | null = null;
-function loadSdk(clientId: string, lang: Lang) {
+function loadSdk(clientId: string, locale: string) {
   if (window.paypal) return Promise.resolve(window.paypal);
   sdkPromise ??= new Promise((resolve, reject) => {
     const s = document.createElement("script");
-    s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture&components=buttons&locale=${LOCALE_TAG[lang]}`;
+    s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture&components=buttons&locale=${locale}`;
     s.async = true;
     // PayPal reutiliza el código de un solo uso de la página para sus propios scripts (ver src/lib/csp.ts).
     const nonce = document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce;
@@ -40,9 +39,9 @@ function loadSdk(clientId: string, lang: Lang) {
 }
 
 /** Botones de PayPal (incluye "Tarjeta de débito o crédito"). El servidor crea y confirma la orden. */
-export function PayPalCheckout({ courseId, clientId, couponCode }: { courseId: string; clientId: string; couponCode?: string }) {
+export function PayPalCheckout({ courseId, clientId, locale, couponCode }: { courseId: string; clientId: string; locale: string; couponCode?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { lang, t } = useT();
+  const { t } = useT();
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,7 +49,7 @@ export function PayPalCheckout({ courseId, clientId, couponCode }: { courseId: s
   useEffect(() => {
     let buttons: PayPalButtons | null = null;
     let cancelled = false;
-    loadSdk(clientId, lang)
+    loadSdk(clientId, locale)
       .then((paypal) => {
         if (cancelled || !ref.current) return;
         buttons = paypal.Buttons({
@@ -87,7 +86,7 @@ export function PayPalCheckout({ courseId, clientId, couponCode }: { courseId: s
       cancelled = true;
       buttons?.close?.();
     };
-  }, [clientId, courseId, couponCode, router, lang, t]);
+  }, [clientId, courseId, couponCode, router, locale, t]);
 
   return (
     <div className="rounded-xl bg-white p-3 text-slate-800">

@@ -17,7 +17,7 @@ export async function createCourse(formData: FormData) {
     .insert({ tenant_id: tenant.id, title, slug: slugify(str(formData, "slug") || title), summary: str(formData, "summary") })
     .select("id")
     .single();
-  if (error) redirect(`/admin?error=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/admin?error=${encodeURIComponent(error.code === "23505" ? "Ya tienes un curso con ese nombre o dirección. Ábrelo desde la lista o elige otro nombre." : error.message)}`);
   redirect(`/admin/cursos/${data.id}`);
 }
 

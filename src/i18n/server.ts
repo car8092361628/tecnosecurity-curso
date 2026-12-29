@@ -1,7 +1,7 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
-import { LANG_COOKIE, pickLang, type Lang } from "@/i18n/config";
+import { LANG_COOKIE, paypalLocale, pickLang, type Lang } from "@/i18n/config";
 import { en, type MessageKey } from "@/i18n/packs/en";
 import { fr } from "@/i18n/packs/fr";
 import { pt } from "@/i18n/packs/pt";
@@ -19,6 +19,12 @@ export const getLang = cache(async (): Promise<Lang> => {
     userAgent: h.get("user-agent"),
   });
 });
+
+/** Idioma y país de la ventana de PayPal para la visita actual. */
+export async function getPayPalLocale() {
+  const [lang, h] = await Promise.all([getLang(), headers()]);
+  return paypalLocale(lang, h.get("cf-ipcountry") ?? h.get("x-vercel-ip-country"));
+}
 
 /** Para funciones que reciben el idioma como dato. */
 export const translate = (lang: Lang, text: string, vars?: Vars) => translateWith(PACKS[lang], text, vars);
