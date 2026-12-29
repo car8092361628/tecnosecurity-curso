@@ -44,7 +44,7 @@ export const GUIDE: Record<GuideRole, GuideTrack> = {
         title: "Estudiar",
         steps: [
           { id: "catalogo", title: "Busque un curso", body: "En Cursos están todos los cursos publicados. Abra uno para ver el temario, el instructor y el precio.", href: "/cursos", link: "Ver cursos" },
-          { id: "inscribirse", title: "Inscríbase o compre", body: "Los cursos gratis se abren con un clic. Los de pago se compran con PayPal o tarjeta. Si tiene un cupón, escríbalo antes de pagar.", href: "/cursos", link: "Ver cursos" },
+          { id: "inscribirse", title: "Inscríbase o compre", body: "Los cursos gratis se abren con un clic. Los de pago se compran con PayPal o tarjeta; si aparece la opción, también por transferencia, escribiendo por WhatsApp. Si tiene un cupón, escríbalo antes de pagar.", href: "/cursos", link: "Ver cursos" },
           { id: "lecciones", title: "Avance lección por lección", body: "Dentro del curso verá las secciones y lecciones. Marque cada lección como completada para que su avance quede guardado.", href: "/mi-cuenta", link: "Mis cursos" },
           { id: "calendario", title: "No se pierda las clases en vivo", body: "En Calendario aparecen las clases en vivo y las fechas de entrega de sus cursos.", href: "/calendario", link: "Abrir calendario" },
         ],
@@ -61,7 +61,7 @@ export const GUIDE: Record<GuideRole, GuideTrack> = {
     faqs: [
       { q: "No veo los cursos de mi empresa", a: "Acepte la invitación desde Mi cuenta con el mismo correo al que llegó. Si entró por un enlace de la empresa, siga usando ese enlace o el dominio de su empresa." },
       { q: "Mi nombre sale mal en el certificado", a: "Corrija su nombre en Mi cuenta y pida al administrador de su empresa que vuelva a emitirlo." },
-      { q: "Pagué pero no tengo acceso", a: "El acceso se abre cuando PayPal confirma el pago, normalmente en segundos. Si pasan varios minutos, escriba al soporte con el número de su pago." },
+      { q: "Pagué pero no tengo acceso", a: "Si pagó por transferencia, el acceso se abre cuando confirmamos el dinero en el banco. Con PayPal se abre cuando PayPal confirma el pago, normalmente en segundos. Si pasan varios minutos, escriba al soporte con el número de su pago." },
     ],
   },
   maestro: {

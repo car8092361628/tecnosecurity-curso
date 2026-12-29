@@ -21,7 +21,7 @@ export default async function PrivacyPage() {
         <li>Tu nombre, apellidos y correo, cuando creas una cuenta con tu correo, con Google o con Apple.</li>
         <li>Tu avance en los cursos, tus respuestas a exámenes y tareas, y los certificados que obtienes.</li>
         <li>Si eres instructor o empresa, los datos y documentos de tu solicitud para poder verificarla.</li>
-        <li>Los datos de tus compras (curso, monto y fecha). Los pagos los procesa PayPal: no guardamos los datos de tu tarjeta.</li>
+        <li>Los datos de tus compras (curso, monto y fecha). Los pagos los procesa PayPal: no guardamos los datos de tu tarjeta. Si pagas por transferencia, guardamos el número de referencia, y lo que nos escribas por WhatsApp se rige también por las condiciones de WhatsApp.</li>
         <li>Datos técnicos básicos, como las páginas visitadas y los errores, para mantener el sitio funcionando.</li>
       </ul>
 

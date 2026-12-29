@@ -24,6 +24,11 @@ export const en = {
   "No se pudo cargar PayPal. Revisa tu conexión o desactiva el bloqueador de anuncios.": "PayPal couldn't load. Check your connection or turn off your ad blocker.",
   "Confirmando tu pago…": "Confirming your payment…",
   "Paga con tu cuenta PayPal o con tarjeta de débito o crédito, sin crear cuenta.": "Pay with your PayPal account or with a debit or credit card, no account needed.",
+  "Tu solicitud de transferencia: {code}": "Your transfer request: {code}",
+  "Total: {amount}. Escríbenos por WhatsApp para recibir los datos de la cuenta y envía tu comprobante. Al confirmar el pago tendrás acceso al curso.": "Total: {amount}. Message us on WhatsApp to get the account details and send your receipt. Once we confirm the payment you'll have access to the course.",
+  "Abrir WhatsApp": "Open WhatsApp",
+  "Preparando…": "Preparing…",
+  "Pagar por transferencia (WhatsApp)": "Pay by bank transfer (WhatsApp)",
   // Subir archivos
   "El archivo pesa más de 50 MB. Para videos largos usa un enlace de YouTube o Vimeo.": "The file is larger than 50 MB. For long videos use a YouTube or Vimeo link.",
   "Ese tipo de archivo no está permitido.": "That file type is not allowed.",

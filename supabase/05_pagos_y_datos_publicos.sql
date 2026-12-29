@@ -14,7 +14,7 @@ ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS refunded_cents int NOT NULL
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS checked_at timestamptz;
 ALTER TABLE public.payments DROP CONSTRAINT IF EXISTS payments_status_check;
 ALTER TABLE public.payments ADD CONSTRAINT payments_status_check
-  CHECK (status IN ('created', 'completed', 'refunded', 'failed', 'cancelled'));
+  CHECK (status IN ('created', 'pending', 'completed', 'refunded', 'failed', 'cancelled'));
 ALTER TABLE public.payments DROP CONSTRAINT IF EXISTS payments_refunded_check;
 ALTER TABLE public.payments ADD CONSTRAINT payments_refunded_check CHECK (refunded_cents BETWEEN 0 AND amount_cents);
 

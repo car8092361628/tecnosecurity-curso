@@ -394,6 +394,7 @@ export const fr: Record<MessageKey, string> = {
   "Los pagos todavía no están configurados.": "Les paiements ne sont pas encore configurés.",
   "Con este cupón el curso es gratis: usa el botón de inscripción gratis.": "Avec ce code promo, le cours est gratuit : utilisez le bouton d'inscription gratuite.",
   "PayPal no respondió. Intenta de nuevo en un momento.": "PayPal n'a pas répondu. Réessayez dans un instant.",
+  "El pago por transferencia no está disponible.": "Le paiement par virement n'est pas disponible.",
   "No se pudo registrar la compra.": "Impossible d'enregistrer l'achat.",
   "Compra no encontrada.": "Achat introuvable.",
   "¡Pago recibido! Ya estás inscrito.": "Paiement reçu ! Vous êtes inscrit.",
