@@ -51,11 +51,11 @@ export default async function CartPage({ searchParams }: PageProps<"/carrito">) 
                   <div className="min-w-0 flex-1">
                     <Link href={`/cursos/${c.slug}`} className="font-bold leading-snug hover:underline">{c.title}</Link>
                     <p className="mt-1 font-semibold">{formatPrice(c.price_cents, c.currency, lang)}</p>
+                    <form action={removeCourse} className="mt-1">
+                      <input type="hidden" name="courseId" value={c.id} />
+                      <button className="text-sm text-red-600 hover:underline" aria-label={t("Quitar {title} del carrito", { title: c.title })}>{t("Quitar del carrito")}</button>
+                    </form>
                   </div>
-                  <form action={removeCourse}>
-                    <input type="hidden" name="courseId" value={c.id} />
-                    <button className="text-sm text-red-600 hover:underline" aria-label={t("Quitar {title} del carrito", { title: c.title })}>{t("Quitar del carrito")}</button>
-                  </form>
                 </li>
               ))}
             </ul>
