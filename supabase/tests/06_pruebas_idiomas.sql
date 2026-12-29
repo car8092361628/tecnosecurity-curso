@@ -136,5 +136,18 @@ BEGIN
 END
 $test$;
 RESET ROLE;
+
+-- Si las reglas de courses ocultan un curso a un visitante, sus traducciones también se ocultan.
+DROP POLICY "cursos publicados" ON public.courses;
+CREATE POLICY "cursos publicados" ON public.courses FOR SELECT USING (false);
+SET LOCAL ROLE anon;
+DO $test$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.course_translation_items) OR EXISTS (SELECT 1 FROM public.course_translations) THEN
+    RAISE EXCEPTION 'FAIL: se ven traducciones de un curso oculto';
+  END IF;
+END
+$test$;
+RESET ROLE;
 ROLLBACK;
 SELECT 'OK: idiomas de los cursos' AS resultado;

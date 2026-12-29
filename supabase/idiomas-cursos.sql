@@ -58,18 +58,21 @@ revoke execute on function public.check_translation_item() from public, anon, au
 
 -- Seguridad por filas ------------------------------------------------------------------------------
 
+-- Los "exists" sobre courses, lessons y exams aplican también los permisos del visitante en esas tablas:
+-- una traducción se ve solo si se puede ver el original, aunque esas reglas cambien en otro SQL.
 alter table public.course_translations enable row level security;
 alter table public.course_translation_items enable row level security;
 
 drop policy if exists "ver idiomas publicados" on public.course_translations;
 create policy "ver idiomas publicados" on public.course_translations
-  for select using ((published and public.course_published(course_id)) or public.can_edit_course(course_id));
+  for select using (
+    (published and exists (select 1 from public.courses c where c.id = course_translations.course_id and c.published))
+    or public.can_edit_course(course_id)
+  );
 drop policy if exists "editar idiomas" on public.course_translations;
 create policy "editar idiomas" on public.course_translations
   for all to authenticated using (public.can_edit_course(course_id)) with check (public.can_edit_course(course_id));
 
--- Los "exists" sobre lessons y exams aplican también los permisos del visitante en esas tablas:
--- el contenido traducido de una lección se ve solo si se puede ver la lección original.
 drop policy if exists "ver textos traducidos" on public.course_translation_items;
 create policy "ver textos traducidos" on public.course_translation_items
   for select using (
@@ -80,7 +83,8 @@ create policy "ver textos traducidos" on public.course_translation_items
       where t.course_id = course_translation_items.course_id and t.lang = course_translation_items.lang and t.published
     )
     and (
-      (kind in ('course', 'section', 'lesson') and public.course_published(course_id))
+      (kind in ('course', 'section', 'lesson')
+        and exists (select 1 from public.courses c where c.id = course_translation_items.course_id and c.published))
       or (kind = 'content' and exists (select 1 from public.lessons l where l.id = item_id))
       or (kind = 'exam' and exists (select 1 from public.exams e where e.id = item_id))
     )
