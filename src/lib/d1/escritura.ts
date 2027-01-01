@@ -433,11 +433,18 @@ export function deleteBatch(table: string, where: Where, writer: Writer, options
   return wrap(writer, [], [write], options);
 }
 
+/**
+ * Escrituras de muchas filas con una sola consulta (`json_each`), para importar listas largas. No corrige campos ni mira
+ * permisos: solo para tablas sin `FORCED` y cuando la función del servidor ya comprobó el permiso.
+ */
+export const bulkBatch = (statements: Statement[], writer: Trusted | typeof SERVER): Batch => wrap(writer, [], statements, {});
+
 // --- Errores -----------------------------------------------------------------------------------------
 
 /** Traduce un error de D1 a los códigos de Postgres que ya usa la app. */
 export function writeError(error: unknown): { code: string; message: string } {
   const text = error instanceof Error ? error.message : String(error);
+  if (text.includes("lectura_cambiada")) return { code: "40001", message: "Los datos cambiaron mientras tanto" };
   if (text.includes("permiso_denegado")) return { code: "42501", message: "Sin permiso" };
   if (text.includes("UNIQUE constraint failed")) return { code: "23505", message: text };
   if (text.includes("FOREIGN KEY constraint failed")) return { code: "23503", message: text };

@@ -18,7 +18,10 @@ CREATE TABLE contexto (
 INSERT INTO contexto (id) VALUES (1);
 
 -- escritura.ts inserta aquí un 0 si la fila no cumple los permisos: la restricción falla y el lote se deshace.
-CREATE TABLE guardia (permiso INTEGER NOT NULL CONSTRAINT permiso_denegado CHECK (permiso = 1)) STRICT;
+-- transaccion.ts inserta un -1 si alguien cambió mientras tanto los datos que ya había leído.
+CREATE TABLE guardia (
+  permiso INTEGER NOT NULL CONSTRAINT permiso_denegado CHECK (permiso <> 0) CONSTRAINT lectura_cambiada CHECK (permiso <> -1)
+) STRICT;
 
 -- Quién escribe y qué administra. Las mismas condiciones que src/lib/d1/permisos.ts.
 CREATE VIEW actor AS
