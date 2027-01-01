@@ -62,7 +62,7 @@ async function problemsOf(tx: Transaction, a: Application): Promise<string[]> {
   const files = (await tx.read<{ kind: string }>(["kind"], "application_files WHERE application_id = ?3 GROUP BY kind ORDER BY kind", a.id)).map((f) => f.kind);
   const company = a.kind === "company";
   const problems: string[] = [];
-  const require = (ok: unknown, message: string) => void (ok || problems.push(message));
+  const ensure = (ok: unknown, message: string) => void (ok || problems.push(message));
 
   if (a.id_number === "") problems.push("Escribe el número de identificación.");
   else if (!validId(a.country, a.id_type, a.id_number)) {
@@ -75,18 +75,18 @@ async function problemsOf(tx: Transaction, a: Application): Promise<string[]> {
   ) {
     problems.push(`${company ? "Ya hay una empresa registrada" : "Ya hay un instructor registrado"} con esa identificación. Si es tuya, escríbenos.`);
   }
-  require(validEmail(a.contact_email), "Escribe un correo de contacto válido.");
-  require(a.phone.replace(/[^0-9]/g, "").length >= 7, "Escribe un teléfono de contacto.");
-  require(files.includes("id_document"), "Adjunta el documento de identificación.");
-  require(files.includes("selfie"), "Adjunta una foto sosteniendo la cédula.");
+  ensure(validEmail(a.contact_email), "Escribe un correo de contacto válido.");
+  ensure(a.phone.replace(/[^0-9]/g, "").length >= 7, "Escribe un teléfono de contacto.");
+  ensure(files.includes("id_document"), "Adjunta el documento de identificación.");
+  ensure(files.includes("selfie"), "Adjunta una foto sosteniendo la cédula.");
   if (company) {
-    require(size(a.legal_name) >= 3, "Escribe la razón social.");
-    require(size(a.trade_name) >= 2, "Escribe el nombre comercial.");
-    require(size(a.legal_rep_name) >= 5, "Escribe el nombre del representante legal.");
-    require(a.legal_rep_id.replace(/[^A-Za-z0-9]/g, "").length >= 5, "Escribe la cédula del representante legal.");
-    require(size(a.billing_address) >= 8, "Escribe la dirección fiscal para la facturación.");
+    ensure(size(a.legal_name) >= 3, "Escribe la razón social.");
+    ensure(size(a.trade_name) >= 2, "Escribe el nombre comercial.");
+    ensure(size(a.legal_rep_name) >= 5, "Escribe el nombre del representante legal.");
+    ensure(a.legal_rep_id.replace(/[^A-Za-z0-9]/g, "").length >= 5, "Escribe la cédula del representante legal.");
+    ensure(size(a.billing_address) >= 8, "Escribe la dirección fiscal para la facturación.");
     const slugOk = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(a.desired_slug) && !RESERVED.includes(a.desired_slug);
-    require(
+    ensure(
       slugOk && !(await tx.holds(
         `EXISTS (SELECT 1 FROM tenants WHERE slug = ?3) OR EXISTS (SELECT 1 FROM applications
           WHERE kind = 'company' AND desired_slug = ?3 AND status NOT IN ('draft', 'rejected') AND id <> ?4)`,
@@ -94,25 +94,25 @@ async function problemsOf(tx: Transaction, a: Application): Promise<string[]> {
       )),
       "Elige otra dirección corta: esa no está disponible o no es válida (letras, números y guiones, de 3 a 40).",
     );
-    require(files.includes("registration"), "Adjunta la matrícula de comercio o el registro de la empresa.");
-    require(
+    ensure(files.includes("registration"), "Adjunta la matrícula de comercio o el registro de la empresa.");
+    ensure(
       !FREE_EMAIL.includes((a.contact_email.split("@")[1] ?? "").toLowerCase()) || files.includes("authorization_letter"),
       "Usas un correo gratuito: adjunta una carta de autorización firmada por el representante legal, o usa un correo con el dominio de la empresa.",
     );
   } else {
-    require(size(a.display_name) >= 5, "Escribe tu nombre completo.");
-    require(size(a.specialty) >= 3, "Escribe tu especialidad.");
-    require(size(a.bio) >= 50, "Cuéntanos sobre ti (al menos 50 caracteres).");
-    require(validEmail(a.paypal_email), "Escribe el correo de tu cuenta PayPal para cobrar tus ventas.");
-    require(files.includes("sample_lesson"), "Adjunta una lección de muestra (video de hasta 2 minutos).");
-    require(a.copyright_accepted, "Acepta la declaración de derechos de autor.");
+    ensure(size(a.display_name) >= 5, "Escribe tu nombre completo.");
+    ensure(size(a.specialty) >= 3, "Escribe tu especialidad.");
+    ensure(size(a.bio) >= 50, "Cuéntanos sobre ti (al menos 50 caracteres).");
+    ensure(validEmail(a.paypal_email), "Escribe el correo de tu cuenta PayPal para cobrar tus ventas.");
+    ensure(files.includes("sample_lesson"), "Adjunta una lección de muestra (video de hasta 2 minutos).");
+    ensure(a.copyright_accepted, "Acepta la declaración de derechos de autor.");
   }
-  require(a.terms_accepted, "Acepta los términos y condiciones.");
-  require(
+  ensure(a.terms_accepted, "Acepta los términos y condiciones.");
+  ensure(
     company || (await tx.holds("EXISTS (SELECT 1 FROM academic_records WHERE user_id = ?3)", a.user_id)),
     "Agrega al menos un registro de formación académica (título, certificación o experiencia).",
   );
-  require(a.email_verified_at || !(await tx.holds(SETTING)), "Verifica tu correo de contacto con el código que te enviamos.");
+  ensure(a.email_verified_at || !(await tx.holds(SETTING)), "Verifica tu correo de contacto con el código que te enviamos.");
   return problems;
 }
 

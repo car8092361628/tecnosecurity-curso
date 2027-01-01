@@ -350,6 +350,9 @@ export function rowCheck(table: string, command: "insert" | "update", actor: Act
   return rules?.update && rules.select ? `(${rules.select(row)} AND ${rules.update.check(row)})` : DENIED;
 }
 
+/** Puede intentar esa operación sobre la tabla. Si no, Postgres responde con un error en lugar de ninguna fila. */
+export const reachable = (table: string, command: Command, actor: Actor): boolean => rulesFor(table, actor, command)?.select !== undefined;
+
 /** Columnas que la persona no puede leer de la tabla. */
 export function hiddenColumns(table: string, actor: Actor): readonly string[] {
   const rules = Object.hasOwn(RULES, table) ? RULES[table] : undefined;
