@@ -222,6 +222,15 @@ Cada PR pasa por GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/
 
 Lo más simple es [Vercel](https://vercel.com) (plan gratis): importa este repositorio, agrega las variables de `.env.example` y despliega. El enlace del QR de cada certificado usa la dirección del sitio de la empresa que lo emitió.
 
+### Cloudflare Workers (en preparación)
+
+El mismo código también compila para Cloudflare Workers con [vinext](https://vinext.dev). Vercel sigue siendo el sitio publicado hasta terminar la migración.
+
+- `npm run build:vinext` compila y `npm run start:vinext` lo abre en la computadora.
+- `cloudflare.config.ts`: nombre, tareas diarias y claves privadas (se cargan en Cloudflare, nunca en el repositorio).
+- `worker/`: entrada del sitio. Fija la dirección real de la visita y ejecuta las tareas diarias.
+- Las variables `NEXT_PUBLIC_*` deben existir al compilar.
+
 ## Próximas fases
 
 - **Fase 2 (siguiente):** cobros (según el país: Mercado Pago, Stripe u otro) y correos automáticos.
