@@ -232,6 +232,8 @@ El mismo código también compila para Cloudflare Workers con [vinext](https://v
 - Las variables `NEXT_PUBLIC_*` deben existir al compilar.
 - `d1/migrations/`: tablas para la base nueva (D1), equivalentes a las de `supabase/`. El sitio todavía no las usa.
 - `src/lib/d1/permisos.ts`: qué filas puede ver y cambiar cada persona. D1 no lo controla por sí sola: toda consulta hecha en nombre de alguien debe llevar estas condiciones. Un cambio de permisos en `supabase/` se repite aquí.
+- `d1/migrations/0002_acciones_automaticas.sql` y `src/lib/d1/escritura.ts`: lo que la base hace sola al guardar (cupos, revisión de cursos, campos protegidos, auditoría). Toda escritura pasa por `escritura.ts`; nunca se escribe en D1 directamente. Los datos de la base anterior se cargan después de `0001` y antes de `0002`, para que no se disparen las reglas.
+- `tests/d1/escritura.mjs` hace miles de cambios iguales en las dos bases y compara lo que queda guardado (`DETALLE=20` muestra las diferencias).
 - `tests/d1/equivalencia.mjs` compara ambas bases con datos ficticios (`MUESTRA=1` prueba todas las combinaciones). Necesita un Postgres local con los SQL aplicados, como en la revisión automática.
 
 ## Próximas fases

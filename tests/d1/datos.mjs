@@ -111,6 +111,36 @@ const app_errors = make(5, (n) => ({ id: n + 1, tenant_id: pick(tenants).id, sou
 const page_views = make(5, (n) => ({ id: n + 1, tenant_id: pick(tenants).id, path: "/" }));
 const sales_leads = make(5, (n) => ({ id: n + 1, tenant_id: pick(tenants).id, name: "Ana", company: "Empresa", email: "ana@ejemplo.com" }));
 
+// Casos que el azar casi nunca da: una licencia sin cupos y la tarea ya calificada de un alumno inscrito.
+const licenseCourse = (l) => courses.find((c) => c.id === l.course_id);
+const [fullLicense, scarceLicense] = course_licenses.filter((l) => licenseCourse(l).review_status === "approved" && licenseCourse(l).published && licenseCourse(l).tenant_id !== l.tenant_id);
+const enroll = (row) => {
+  const same = enrollments.findIndex((e) => e.user_id === row.user_id && e.course_id === row.course_id);
+  if (same >= 0) enrollments.splice(same, 1);
+  enrollments.push(row);
+};
+enroll({ user_id: users[13].id, course_id: fullLicense.course_id, tenant_id: fullLicense.tenant_id });
+const taken = (l) => enrollments.filter((e) => e.course_id === l.course_id && e.tenant_id === l.tenant_id).length;
+fullLicense.seats = taken(fullLicense);
+// Un grupo con el curso sin cupos y otro con más personas que cupos libres.
+const fullGroup = { id: id(14, 900), tenant_id: fullLicense.tenant_id, name: "Sin cupos" };
+const scarceGroup = { id: id(14, 901), tenant_id: scarceLicense.tenant_id, name: "Con pocos cupos" };
+groups.push(fullGroup, scarceGroup);
+group_courses.push({ group_id: fullGroup.id, course_id: fullLicense.course_id });
+const outsiders = users.filter((u) => !enrollments.some((e) => e.user_id === u.id && e.course_id === scarceLicense.course_id)).slice(0, 4);
+group_members.push(...outsiders.map((u) => ({ group_id: scarceGroup.id, user_id: u.id })));
+scarceLicense.seats = taken(scarceLicense) + 2;
+const graded = lessons
+  .filter((l) => l.kind === "tarea")
+  .map((lesson) => ({ lesson, from: courses.find((c) => c.id === lesson.course_id && c.published) }))
+  .map(({ lesson, from }) => ({ lesson, member: from && from.tenant_id !== tenants[3].id && memberships.find((m) => m.tenant_id === from.tenant_id && m.role === "student") }))
+  .find(({ member }) => member);
+enroll({ user_id: graded.member.user_id, course_id: graded.lesson.course_id, tenant_id: graded.member.tenant_id });
+for (let n = assignment_submissions.length - 1; n >= 0; n--) {
+  if (assignment_submissions[n].lesson_id === graded.lesson.id && assignment_submissions[n].user_id === graded.member.user_id) assignment_submissions.splice(n, 1);
+}
+assignment_submissions.push({ id: id(9, 900), lesson_id: graded.lesson.id, course_id: graded.lesson.course_id, user_id: graded.member.user_id, grade: 80 });
+
 /** En orden de creación: cada tabla va después de las que necesita. */
 export const DATA = {
   users, profiles, tenants, tenant_domains, memberships, instructors, categories, courses, course_licenses, enrollments, sections, lessons, progress,
@@ -119,4 +149,5 @@ export const DATA = {
   content_reports, platform_settings, audit_log, app_errors, page_views, sales_leads,
 };
 
+export const SEATS = { fullLicense, fullGroup, scarceLicense, scarceGroup };
 export { chance, pick };
