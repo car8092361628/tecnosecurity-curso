@@ -230,6 +230,9 @@ El mismo código también compila para Cloudflare Workers con [vinext](https://v
 - `cloudflare.config.ts`: nombre, tareas diarias y claves privadas (se cargan en Cloudflare, nunca en el repositorio).
 - `worker/`: entrada del sitio. Fija la dirección real de la visita y ejecuta las tareas diarias.
 - Las variables `NEXT_PUBLIC_*` deben existir al compilar.
+- `d1/migrations/`: tablas para la base nueva (D1), equivalentes a las de `supabase/`. El sitio todavía no las usa.
+- `src/lib/d1/permisos.ts`: qué filas puede ver y cambiar cada persona. D1 no lo controla por sí sola: toda consulta hecha en nombre de alguien debe llevar estas condiciones. Un cambio de permisos en `supabase/` se repite aquí.
+- `tests/d1/equivalencia.mjs` compara ambas bases con datos ficticios (`MUESTRA=1` prueba todas las combinaciones). Necesita un Postgres local con los SQL aplicados, como en la revisión automática.
 
 ## Próximas fases
 
