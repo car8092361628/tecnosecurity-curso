@@ -233,6 +233,8 @@ El mismo código también compila para Cloudflare Workers con [vinext](https://v
 - `d1/migrations/`: tablas para la base nueva (D1), equivalentes a las de `supabase/`. El sitio todavía no las usa.
 - `src/lib/d1/permisos.ts`: qué filas puede ver y cambiar cada persona. D1 no lo controla por sí sola: toda consulta hecha en nombre de alguien debe llevar estas condiciones. Un cambio de permisos en `supabase/` se repite aquí.
 - `d1/migrations/0002_acciones_automaticas.sql` y `src/lib/d1/escritura.ts`: lo que la base hace sola al guardar (cupos, revisión de cursos, campos protegidos, auditoría). Toda escritura pasa por `escritura.ts`; nunca se escribe en D1 directamente. Los datos de la base anterior se cargan después de `0001` y antes de `0002`, para que no se disparen las reglas.
+- `src/lib/d1/consultas.ts` (informes) y `src/lib/d1/acciones.ts` (exámenes, pagos, miembros, solicitudes): las funciones de la base, con los mismos nombres y respuestas. Las que escriben leen primero y guardan todo junto al final; si otra persona cambió algo mientras tanto, empiezan de nuevo (`transaccion.ts`). Un cambio en una función de `supabase/` se repite aquí.
+- `tests/d1/consultas.mjs` y `tests/d1/acciones.mjs` llaman a esas funciones en las dos bases y comparan respuestas y datos guardados.
 - `tests/d1/escritura.mjs` hace miles de cambios iguales en las dos bases y compara lo que queda guardado (`DETALLE=20` muestra las diferencias).
 - `tests/d1/equivalencia.mjs` compara ambas bases con datos ficticios (`MUESTRA=1` prueba todas las combinaciones). Necesita un Postgres local con los SQL aplicados, como en la revisión automática.
 

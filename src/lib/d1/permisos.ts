@@ -57,7 +57,7 @@ export const questionCourse = (question: string) => `(SELECT course_id FROM less
 const coursePublished = (course: string) => `EXISTS (SELECT 1 FROM courses WHERE id = ${course} AND published = 1)`;
 
 /** El curso es de la empresa o ella tiene una licencia. */
-const courseInTenant = (course: string, tenant: string) =>
+export const courseInTenant = (course: string, tenant: string) =>
   `(EXISTS (SELECT 1 FROM courses WHERE id = ${course} AND tenant_id = ${tenant})
     OR EXISTS (SELECT 1 FROM course_licenses WHERE course_id = ${course} AND tenant_id = ${tenant}))`;
 
@@ -72,7 +72,7 @@ const ownsCourse = (course: string) =>
 export const editsCourse = (course: string) => `(${tenantAdmin(courseTenant(course))} OR ${ownsCourse(course)})`;
 
 /** Inscripción vigente: curso publicado, empresas activas y la persona sigue siendo miembro. */
-const enrolled = (course: string) =>
+export const enrolled = (course: string) =>
   `EXISTS (SELECT 1 FROM enrollments en
     JOIN courses ec ON ec.id = en.course_id AND ec.published = 1
     JOIN tenants eo ON eo.id = ec.tenant_id AND eo.active = 1
@@ -80,7 +80,7 @@ const enrolled = (course: string) =>
     JOIN memberships em ON em.tenant_id = en.tenant_id AND em.user_id = en.user_id
     WHERE en.user_id = ${UID} AND en.course_id = ${course} AND ${courseInTenant("en.course_id", "en.tenant_id")})`;
 
-const courseVisible = (course: string) =>
+export const courseVisible = (course: string) =>
   `EXISTS (SELECT 1 FROM courses vc JOIN tenants vt ON vt.id = vc.tenant_id
     WHERE vc.id = ${course} AND vc.published = 1 AND (
       (vc.review_status NOT IN ('review', 'returned') AND (

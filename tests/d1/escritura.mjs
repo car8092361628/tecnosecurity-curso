@@ -8,11 +8,11 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { COLUMN_KINDS } from "../../src/lib/d1/columnas.ts";
 import { SERVER, deleteBatch, insertBatch, updateBatch, writeError } from "../../src/lib/d1/escritura.ts";
-import { LOAD, TABLES, columnsOf, db, installTriggers, postgres, primaryKey, quote } from "./bases.mjs";
+import { LOAD, TABLES, columnsOf, db, postgres, primaryKey, quote } from "./bases.mjs";
+import { ALL, TRACK, comparableRows, likeD1, pgName, prepareSqlite, run, touchedRows } from "./cambios.mjs";
 import { DATA, SEATS, chance, pick } from "./datos.mjs";
 
 const ROUNDS = process.env.MUESTRA === "1" ? 12 : 3;
-const OLD_TIME = "2026-11-01T00:00:00.000Z";
 const TRIGGERS_SQL = readFileSync("d1/migrations/0002_acciones_automaticas.sql", "utf8");
 const WRITABLE = TABLES.filter((t) => !["app_errors", "page_views", "sales_leads", "application_events"].includes(t));
 
@@ -175,37 +175,19 @@ for (const writer of [SERVER, as(DATA.users[0].id, true)]) {
 for (const user of DATA.users) cases.push({ op: "delete", table: "users", key: { id: user.id }, writer: SERVER });
 
 // --- Ejecución ---------------------------------------------------------------------------------------
-// Cada caso parte de los mismos datos y se deshace. Unos disparadores de la prueba apuntan qué filas tocó.
-
-const ALL = [...TABLES, "users"];
-const keyOfTable = { ...primaryKey, users: ["id"] };
-/** Tablas con número propio: cada base pone el suyo. */
-const NUMBERED = ["audit_log", "application_events"];
-const timesOf = (table) => columnsOf(table).filter((c) => c.type === "timestamptz").map((c) => c.column);
+// Cada caso parte de los mismos datos y se deshace.
 
 function runPostgres() {
-  const name = (t) => (t === "users" ? "auth.users" : `public.${t}`);
   const input = cases.map(({ op, table, key, values, conflict, writer }) => ({
     op, table, key, values: values ?? {}, conflict: conflict ?? null, server: writer === SERVER, rules: writer !== SERVER && !writer.trusted, user: writer.userId ?? "", mfa: Boolean(writer.mfa),
   }));
   return postgres(`set local timezone = 'UTC'; ${LOAD}
-    ${TABLES.flatMap((t) => timesOf(t).map((c) => `update ${name(t)} set ${c} = '${OLD_TIME}' where ${c} > now() - interval '1 hour';`)).join("\n")}
-    update course_licenses l set created_at = l.created_at - (select count(*) from course_licenses o where (o.tenant_id, o.course_id) < (l.tenant_id, l.course_id)) * interval '1 day';
-    create temp table tocadas (t text, k jsonb) on commit drop;
-    create function pg_temp.tocada() returns trigger language plpgsql security definer as $f$ begin
-      if tg_op <> 'INSERT' then insert into tocadas select tg_argv[0], jsonb_object_agg(c, to_jsonb(old) -> c) from unnest(tg_argv[1:]) c; end if;
-      if tg_op <> 'DELETE' then insert into tocadas select tg_argv[0], jsonb_object_agg(c, to_jsonb(new) -> c) from unnest(tg_argv[1:]) c; end if;
-      return null;
-    end $f$;
-    ${ALL.map((t) => `create trigger aaa_tocada after insert or update or delete on ${name(t)} for each row execute function pg_temp.tocada('${t}', ${keyOfTable[t].map((c) => `'${c}'`)});`).join("\n")}
-    set local session_replication_role = origin;
-    ${NUMBERED.map((t) => `select setval(pg_get_serial_sequence('${t}', 'id'), 1000);`).join("\n")}
-    analyze;
+    ${TRACK}
     create temp table r (n int, res jsonb) on commit drop;
     do $t$
     declare
-      c record; t record; v_cols text; v_same text; v_row jsonb; v_rows jsonb; v_res jsonb; v_count int; v_state text; v_msg text; v_sql text;
-      v_tabs jsonb := ${quote(Object.fromEntries(ALL.map((t) => [t, name(t)])))};
+      c record; v_cols text; v_same text; v_res jsonb; v_count int; v_state text; v_msg text; v_sql text;
+      v_tabs jsonb := ${quote(Object.fromEntries(ALL.map((t) => [t, pgName(t)])))};
     begin
       for c in select n - 1 as n, e->>'op' as op, v_tabs ->> (e->>'table') as tab, e->'key' as key, e->'values' as vals, e->'conflict' as conflict,
           (e->>'server')::boolean as server, (e->>'rules')::boolean as rules, e->>'user' as uid, (e->>'mfa')::boolean as mfa from jsonb_array_elements(${quote(input)}) with ordinality x(e, n) loop
@@ -229,14 +211,7 @@ function runPostgres() {
           execute v_sql using c.vals, c.key;
           get diagnostics v_count = row_count;
           reset role;
-          v_rows := '[]';
-          for t in select distinct x.t, x.k from tocadas x loop
-            v_row := null;
-            execute format('select to_jsonb(t) from %1$s t, jsonb_populate_record(null::%1$s, $1) o where %2$s', v_tabs ->> t.t,
-              (select string_agg(format('t.%1$I = o.%1$I', k), ' and ') from jsonb_object_keys(t.k) k)) into v_row using t.k;
-            v_rows := v_rows || jsonb_build_array(jsonb_build_array(t.t, t.k, v_row));
-          end loop;
-          v_res := jsonb_build_object('count', v_count, 'rows', v_rows);
+          v_res := jsonb_build_object('count', v_count, 'rows', pg_temp.cambios());
           raise exception using errcode = 'ZZ001';
         exception
           when sqlstate 'ZZ001' then null;
@@ -251,33 +226,7 @@ function runPostgres() {
     select json_agg(res order by n) from r;`);
 }
 
-function prepareSqlite() {
-  const hourAgo = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour')";
-  for (const t of TABLES) for (const c of timesOf(t)) db.exec(`UPDATE ${t} SET ${c} = '${OLD_TIME}' WHERE ${c} > ${hourAgo}`);
-  db.exec(`UPDATE course_licenses AS l SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ', l.created_at,
-    '-' || (SELECT count(*) FROM course_licenses o WHERE (o.tenant_id, o.course_id) < (l.tenant_id, l.course_id)) || ' days')`);
-  installTriggers();
-  db.exec("CREATE TEMP TABLE tocadas (t TEXT, k TEXT)");
-  for (const t of ALL) {
-    for (const [op, sides] of [["INSERT", ["NEW"]], ["UPDATE", ["OLD", "NEW"]], ["DELETE", ["OLD"]]]) {
-      const key = (side) => keyOfTable[t].map((c) => `'${c}', ${side}.${c}`);
-      const inserts = sides.map((s) => `INSERT INTO tocadas VALUES ('${t}', json_object(${key(s)}));`).join(" ");
-      db.exec(`CREATE TEMP TRIGGER tocada_${t}_${op} AFTER ${op} ON main.${t} BEGIN ${inserts} END`);
-    }
-  }
-}
-
-const decode = (table, row) =>
-  Object.fromEntries(Object.entries(row).map(([c, v]) => {
-    const kind = v === null ? null : COLUMN_KINDS[table]?.[c];
-    return [c, kind === "boolean" ? v === 1 : kind === "json" ? JSON.parse(v) : v];
-  }));
 const byKey = (key) => (row, bind) => Object.entries(key).map(([c, v]) => `${row}."${c}" = ${bind(v)}`).join(" AND ");
-const statements = new Map();
-const run = (sql, params) => {
-  if (!statements.has(sql)) statements.set(sql, db.prepare(sql));
-  return statements.get(sql).all(...params);
-};
 function runSqlite({ op, table, key, values, conflict, writer }) {
   const options = { returning: "1 AS n" };
   const batch =
@@ -287,15 +236,9 @@ function runSqlite({ op, table, key, values, conflict, writer }) {
   db.exec("BEGIN");
   try {
     const results = batch.statements.map(({ sql, params }) => run(sql, params));
-    const rows = run("SELECT DISTINCT t, k FROM tocadas", []).map(({ t, k }) => {
-      const touched = JSON.parse(k);
-      const [row] = run(`SELECT * FROM ${t} WHERE ${keyOfTable[t].map((c) => `"${c}" = ?`).join(" AND ")}`, keyOfTable[t].map((c) => touched[c]));
-      return [t, touched, row ? decode(t, row) : null];
-    });
-    return { count: results[batch.results[0]].length, rows };
+    return { count: results[batch.results[0]].length, rows: touchedRows() };
   } catch (error) {
-    // 1811 es un RAISE. D1 le añade el nombre del error; node:sqlite, no.
-    return writeError(error.errcode === 1811 ? new Error(`D1_ERROR: ${error.message}: SQLITE_CONSTRAINT`) : error);
+    return writeError(likeD1(error));
   } finally {
     db.exec("ROLLBACK");
   }
@@ -303,27 +246,7 @@ function runSqlite({ op, table, key, values, conflict, writer }) {
 
 // --- Comparación -------------------------------------------------------------------------------------
 
-const started = Date.now();
-/** Mismo formato de hora en las dos bases; las recién puestas cuentan como "ahora". */
-function normal(value) {
-  if (Array.isArray(value)) return value.map(normal);
-  if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, normal(v)]));
-  }
-  if (typeof value !== "string" || !/^\d{4}-\d\d-\d\dT/.test(value)) return value;
-  const time = new Date(value);
-  return Math.abs(time - started) < 3_600_000 ? "ahora" : time.toISOString();
-}
-const outcome = ({ count, rows }) => ({
-  count,
-  rows: rows
-    .map(([t, key, row]) => {
-      if (t === "users") return JSON.stringify([t, key, Boolean(row)]);
-      const isNew = NUMBERED.includes(t) && key.id > DATA[t].length;
-      return JSON.stringify(normal([t, isNew ? "nuevo" : key, row && isNew ? { ...row, id: "nuevo" } : row]));
-    })
-    .sort(),
-});
+const outcome = ({ count, rows }) => ({ count, rows: comparableRows(rows) });
 
 test("guardar lo mismo da lo mismo en D1 y en Postgres", () => {
   prepareSqlite();
