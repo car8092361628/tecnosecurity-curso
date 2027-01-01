@@ -4,63 +4,10 @@
 // Todo ocurre dentro de una transacción que se deshace: no deja nada escrito.
 //   node --experimental-strip-types --test tests/d1/equivalencia.mjs
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { RULES, actorParams, hiddenColumns, rowCheck, rowFilter } from "../../src/lib/d1/permisos.ts";
+import { LOAD, TABLES, cell, columnsOf, db, keyOf, postgres, primaryKey, quote, toSqlite } from "./bases.mjs";
 import { DATA, chance, pick } from "./datos.mjs";
-
-const host = process.env.PGHOST ?? "localhost";
-if (!["localhost", "127.0.0.1"].includes(host) && !host.startsWith("/")) throw new Error("Esta prueba solo se ejecuta contra un Postgres local");
-
-const quote = (value) => `'${JSON.stringify(value).replaceAll("'", "''")}'`;
-/** Ejecuta un SQL que termina en una consulta con una sola celda JSON. */
-function postgres(sql) {
-  const out = execFileSync("psql", ["-XqAt", "-v", "ON_ERROR_STOP=1"], { input: `begin;\n${sql}\nrollback;`, encoding: "utf8", maxBuffer: 1 << 28 });
-  return JSON.parse(out.trim().split("\n").at(-1));
-}
-
-const PG_COLUMNS = postgres(`
-  select json_agg(json_build_object('table', table_name, 'column', column_name, 'type', udt_name, 'nullable', is_nullable = 'YES', 'identity', is_identity = 'YES')
-    order by table_name, ordinal_position)
-  from information_schema.columns where table_schema = 'public';`);
-const TABLES = [...new Set(PG_COLUMNS.map((c) => c.table))];
-const columnsOf = (table) => PG_COLUMNS.filter((c) => c.table === table);
-
-const db = new DatabaseSync(":memory:");
-for (const file of readdirSync("d1/migrations").sort()) db.exec(readFileSync(`d1/migrations/${file}`, "utf8"));
-
-const toSqlite = (value) => (typeof value === "boolean" ? Number(value) : value !== null && typeof value === "object" ? JSON.stringify(value) : value);
-// platform_settings.value es JSON: un `true` suelto también se guarda como texto.
-const cell = (table, column, value) =>
-  columnsOf(table).find((c) => c.column === column)?.type === "jsonb" && value !== null ? JSON.stringify(value) : toSqlite(value);
-
-db.exec("PRAGMA foreign_keys = ON");
-for (const [table, rows] of Object.entries(DATA)) {
-  for (const row of rows) {
-    const cols = Object.keys(row);
-    db.prepare(`INSERT INTO ${table} (${cols.map((c) => `"${c}"`)}) VALUES (${cols.map(() => "?")})`).run(...cols.map((c) => cell(table, c, row[c])));
-  }
-}
-
-// Sin disparadores ni claves foráneas: aquí solo se miran permisos y validaciones.
-const LOAD = `
-  set local session_replication_role = replica;
-  set local jit = off;
-  truncate ${TABLES.join(", ")}, auth.users cascade;
-  ${Object.entries(DATA)
-    .map(([table, rows]) => {
-      const name = table === "users" ? "auth.users" : `public.${table}`;
-      const cols = Object.keys(rows[0]).map((c) => `"${c}"`);
-      return `insert into ${name} (${cols}) overriding system value select ${cols} from jsonb_populate_recordset(null::${name}, ${quote(rows)});`;
-    })
-    .join("\n")}`;
-
-const primaryKey = Object.fromEntries(
-  TABLES.map((table) => [table, db.prepare(`SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk`).all(table).map((c) => c.name)]),
-);
-const keyOf = (table, row) => primaryKey[table].map((c) => String(row[c])).join("|");
 
 test("D1 tiene las mismas tablas y columnas", () => {
   const types = { bool: "INTEGER", int4: "INTEGER", int8: "INTEGER" };

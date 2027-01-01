@@ -29,14 +29,14 @@ type TableRules = {
   signedInColumns?: readonly string[];
 };
 
-const UID = "?1";
+export const UID = "?1";
 const MFA = "?2 = 1";
 
 // --- Quién es la persona -----------------------------------------------------------------------------
 
-const superAdmin = `(${MFA} AND EXISTS (SELECT 1 FROM profiles WHERE id = ${UID} AND is_super_admin = 1))`;
+export const superAdmin = `(${MFA} AND EXISTS (SELECT 1 FROM profiles WHERE id = ${UID} AND is_super_admin = 1))`;
 
-const tenantAdmin = (tenant: string) =>
+export const tenantAdmin = (tenant: string) =>
   `(${superAdmin} OR (${MFA} AND ${tenant} IN (SELECT tenant_id FROM memberships WHERE user_id = ${UID} AND role = 'admin')))`;
 
 const approvedInstructor = (tenant: string) =>
@@ -48,11 +48,11 @@ const sharesTenantAsAdmin = (user: string) =>
 
 // --- De qué empresa o curso es cada cosa -------------------------------------------------------------
 
-const courseTenant = (course: string) => `(SELECT tenant_id FROM courses WHERE id = ${course})`;
+export const courseTenant = (course: string) => `(SELECT tenant_id FROM courses WHERE id = ${course})`;
 const groupTenant = (group: string) => `(SELECT tenant_id FROM groups WHERE id = ${group})`;
 const examCourse = (exam: string) => `(SELECT course_id FROM exams WHERE id = ${exam})`;
-const lessonCourse = (lesson: string) => `(SELECT course_id FROM lessons WHERE id = ${lesson})`;
-const questionCourse = (question: string) => `(SELECT course_id FROM lesson_questions WHERE id = ${question})`;
+export const lessonCourse = (lesson: string) => `(SELECT course_id FROM lessons WHERE id = ${lesson})`;
+export const questionCourse = (question: string) => `(SELECT course_id FROM lesson_questions WHERE id = ${question})`;
 
 const coursePublished = (course: string) => `EXISTS (SELECT 1 FROM courses WHERE id = ${course} AND published = 1)`;
 
@@ -69,7 +69,7 @@ const ownsCourse = (course: string) =>
     JOIN instructors oi ON oi.user_id = oc.instructor_id AND oi.tenant_id = oc.tenant_id
     WHERE oc.id = ${course} AND oc.instructor_id = ${UID} AND oi.status = 'approved'))`;
 
-const editsCourse = (course: string) => `(${tenantAdmin(courseTenant(course))} OR ${ownsCourse(course)})`;
+export const editsCourse = (course: string) => `(${tenantAdmin(courseTenant(course))} OR ${ownsCourse(course)})`;
 
 /** Inscripción vigente: curso publicado, empresas activas y la persona sigue siendo miembro. */
 const enrolled = (course: string) =>
@@ -328,9 +328,10 @@ export const actorParams = (actor: Actor): [string | null, 0 | 1] => [
 
 /**
  * Condición para las filas que ya existen: cuáles puede leer, cambiar o borrar la persona.
+ * `row` es el alias de la fila; no uses el nombre de la tabla, porque las subconsultas lo podrían tapar.
  * Como en Postgres, para cambiar o borrar una fila también hay que poder verla.
  */
-export function rowFilter(table: string, command: Exclude<Command, "insert">, actor: Actor, row = table): string {
+export function rowFilter(table: string, command: Exclude<Command, "insert">, actor: Actor, row: string): string {
   const rules = rulesFor(table, actor, command);
   if (!rules?.select) return DENIED;
   const visible = rules.select(row);

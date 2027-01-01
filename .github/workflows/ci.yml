@@ -82,8 +82,8 @@ jobs:
         with:
           node-version: 22
 
-      - name: D1 tiene las mismas tablas, validaciones y permisos
-        run: node --experimental-strip-types --test tests/d1/equivalencia.mjs
+      - name: D1 tiene las mismas tablas, validaciones, permisos y reglas al guardar
+        run: node --experimental-strip-types --test tests/d1/equivalencia.mjs tests/d1/escritura.mjs
 
       - name: Huella de la base (para comparar con Staging y producción)
         run: psql -v ON_ERROR_STOP=1 -f supabase/huella.sql
