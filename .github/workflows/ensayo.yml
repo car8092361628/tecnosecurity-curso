@@ -1,0 +1,47 @@
+name: Publicar ensayo en Cloudflare
+
+# Se inicia a mano (pestaña Actions). Publica una copia de prueba en workers.dev; no toca el sitio de Vercel ni Supabase.
+# Necesita el secreto CLOUDFLARE_API_TOKEN. Los registros son públicos: ningún paso debe mostrar datos ni claves.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ensayo-cloudflare
+
+jobs:
+  publicar:
+    name: Publicar copia de prueba
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BASE: 7c2864be-3726-4281-b239-466a7c29f4fd
+      DATA_BACKEND: d1
+      ENSAYO: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:vinext
+      - name: Crear las tablas que falten
+        run: npx cf d1 migrations apply "$BASE" --dir d1/migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Publicar
+        run: |
+          claves=()
+          # La clave que firma las sesiones se crea una sola vez, al azar, y solo queda guardada en Cloudflare.
+          if ! npx cf workers secrets list --worker tecnosecurity-curso 2>/dev/null | grep -q '"AUTH_SECRET"'; then
+            umask 077
+            printf '{"AUTH_SECRET":"%s"}' "$(openssl rand -hex 32)" > "$RUNNER_TEMP/claves.json"
+            claves=(--secrets-file "$RUNNER_TEMP/claves.json")
+          fi
+          npx cf deploy --prebuilt "${claves[@]}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
