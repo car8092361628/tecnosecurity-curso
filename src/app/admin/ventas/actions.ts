@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireSuperAdmin } from "@/lib/auth";
+import { authorizeWithCode } from "@/lib/mfa";
 import { isPayPalConfigured, refundCapture, syncOrder } from "@/lib/paypal";
 import { createAdminClient, isAdminClientConfigured } from "@/lib/supabase/admin";
 import { normalizeWhatsapp } from "@/lib/whatsapp";
@@ -85,11 +86,14 @@ export async function voidTransfer(formData: FormData) {
 
 /**
  * Devuelve por PayPal lo pagado por un curso (también si se compró junto con otros) y quita la inscripción.
- * El dinero sale de la cuenta PayPal de la plataforma, por eso solo puede hacerlo el administrador general.
+ * El dinero sale de la cuenta PayPal de la plataforma, por eso solo puede hacerlo el administrador general
+ * y cada devolución se autoriza con un código nuevo de su app autenticadora.
  */
 export async function refundSale(formData: FormData) {
-  const { tenant } = await requireSuperAdmin();
+  const { supabase, tenant } = await requireSuperAdmin();
   if (!isPayPalConfigured()) back("Los pagos todavía no están configurados.");
+  const missing = await authorizeWithCode(supabase, formData.get("code"));
+  if (missing) return back(`No se devolvió nada. ${missing}`);
   const admin = createAdminClient();
   const load = () =>
     admin

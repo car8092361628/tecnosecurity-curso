@@ -11,6 +11,7 @@ import { cleanAccounts } from "../src/lib/cuentas/limpieza.ts";
 import { createSession } from "../src/lib/cuentas/sesion.ts";
 import { callRead } from "../src/lib/d1/consultas.ts";
 import { fromBinding } from "../src/lib/d1/conexion.ts";
+import { authorizeWithCode } from "../src/lib/mfa.ts";
 
 const SECRET = "clave-de-prueba-de-mas-de-treinta-y-dos-letras";
 const ORIGIN = "https://cursos.ejemplo.com";
@@ -185,6 +186,17 @@ test("nadie usa ni quita la app de otra persona", async () => {
   const b = await join("ajena@ejemplo.com");
   assert.equal((await b.auth.mfa.challengeAndVerify({ factorId: id, code: await codeFor(shown, 1) })).error.code, "mfa_verification_failed");
   assert.equal((await b.auth.mfa.unenroll({ factorId: id })).error.code, "mfa_factor_not_found");
+});
+
+test("devolver dinero pide un código nuevo aunque la sesión ya esté verificada", async () => {
+  const { b, shown } = await withApp("reembolsos@ejemplo.com");
+  assert.equal((await level(b)).currentLevel, "aal2");
+  assert.match(await authorizeWithCode(b, null), /6 dígitos/);
+  // El código con el que se activó la app ya se usó.
+  assert.match(await authorizeWithCode(b, await codeFor(shown, -1)), /ya se usó/);
+  const code = await codeFor(shown, 1);
+  assert.equal(await authorizeWithCode(b, code), null);
+  assert.match(await authorizeWithCode(b, code), /ya se usó/);
 });
 
 test("los intentos tienen un límite y no dejan a otros sin entrar", async () => {
