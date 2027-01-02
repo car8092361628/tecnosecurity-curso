@@ -2,6 +2,7 @@ import { getT } from "@/i18n/server";
 import Link from "next/link";
 import { RETENTION } from "@/lib/retencion";
 import { getTenant } from "@/lib/tenant";
+import { ownBackend } from "@/lib/supabase/browser";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 
 export const metadata = { title: "Política de privacidad" };
@@ -13,7 +14,7 @@ export default async function PrivacyPage() {
     <article lang="es" className="mx-auto max-w-3xl space-y-4 px-4 py-16 text-slate-700 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-slate-900">
       {lang !== "es" && <p lang={lang} className="rounded-lg bg-brand-50 p-3 text-sm text-brand-700">{t("Este documento está disponible solo en español.")}</p>}
       <h1 className="text-3xl font-bold text-slate-900">Política de privacidad</h1>
-      <p className="text-sm text-slate-500">Última actualización: 29 de diciembre de 2026</p>
+      <p className="text-sm text-slate-500">Última actualización: {ownBackend ? "2 de enero de 2027" : "29 de diciembre de 2026"}</p>
       <p>En {name} cuidamos los datos de quienes usan esta plataforma de cursos. Aquí explicamos qué datos guardamos, para qué y qué puedes hacer con ellos.</p>
 
       <h2>Qué datos guardamos</h2>
@@ -37,7 +38,7 @@ export default async function PrivacyPage() {
       <p>Si entras con Google o Apple, solo recibimos tu nombre y tu correo. No accedemos a tus contactos, archivos ni a otros datos de esas cuentas.</p>
 
       <h2>Con quién los compartimos</h2>
-      <p>No vendemos tus datos. Usamos proveedores que nos ayudan a operar el servicio: Supabase (base de datos y cuentas), Vercel (alojamiento), PayPal (pagos) y un servicio de envío de correo. Cada uno trata los datos solo para prestar ese servicio.</p>
+      <p>No vendemos tus datos. Usamos proveedores que nos ayudan a operar el servicio: {ownBackend ? "Cloudflare (alojamiento, base de datos, cuentas y archivos)" : "Supabase (base de datos y cuentas), Vercel (alojamiento)"}, PayPal (pagos) y un servicio de envío de correo. Cada uno trata los datos solo para prestar ese servicio.</p>
 
       <h2>Cuánto tiempo los guardamos</h2>
       <ul className="list-disc space-y-1 pl-6">

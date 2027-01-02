@@ -4,7 +4,7 @@ import { secretNames } from "./worker/claves.ts";
 const d1 = process.env.DATA_BACKEND === "d1";
 // ENSAYO=1: copia de prueba del sitio. No ejecuta tareas diarias, pide no salir en buscadores y usa solo las claves elegidas.
 const rehearsal = process.env.ENSAYO === "1";
-const secrets = secretNames({ d1, rehearsal, extra: process.env.CLAVES_ENSAYO });
+const secrets = secretNames({ d1, rehearsal, extra: process.env.CLAVES_CARGADAS });
 const optionalText = ["ROOT_DOMAIN", "DEFAULT_TENANT_SLUG"].filter((name) => process.env[name]);
 
 export default defineConfig({

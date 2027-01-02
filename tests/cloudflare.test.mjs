@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { loadedSecrets, secretNames } from "../worker/claves.ts";
-import { CRON_PATHS, cleanRequest, cronRequest, hideFromSearch } from "../worker/request.ts";
+import { CRON_PATHS, cleanRequest, cronRequest, hideFromSearch, isTestAddress, mainAddress } from "../worker/request.ts";
 
 test("en Cloudflare, el visitante no puede hacerse pasar por otra dirección", async () => {
   const sent = new Request("https://tecnocorpacademy.com/login", {
@@ -46,7 +46,9 @@ test("el ensayo solo lleva las claves elegidas: sin ellas no envía correos, no 
 
 test("el sitio definitivo declara todas las claves que usa el código, y la de Supabase solo si sigue en Supabase", () => {
   const all = secretNames({ d1: true, rehearsal: false });
-  for (const name of ["AUTH_SECRET", "CRON_SECRET", "PAYPAL_CLIENT_SECRET", "RESEND_API_KEY", "BUNNY_STREAM_TOKEN_KEY"]) assert.ok(all.includes(name), name);
+  for (const name of ["AUTH_SECRET", "CRON_SECRET", "PAYPAL_CLIENT_SECRET", "RESEND_API_KEY", "PAYPAL_WEBHOOK_ID"]) assert.ok(all.includes(name), name);
+  assert.ok(!all.includes("BUNNY_STREAM_API_KEY") && !all.includes("PAYPAL_ENV"), "las opcionales solo se exigen si están cargadas");
+  assert.ok(secretNames({ d1: true, rehearsal: false, extra: "BUNNY_STREAM_API_KEY" }).includes("BUNNY_STREAM_API_KEY"));
   assert.ok(!all.includes("SUPABASE_SERVICE_ROLE_KEY"));
   assert.ok(secretNames({ d1: false, rehearsal: false }).includes("SUPABASE_SERVICE_ROLE_KEY"));
 });
@@ -71,4 +73,21 @@ test("PayPal no depende de Supabase y el ensayo nunca cobra de verdad", () => {
   const source = readFileSync(new URL("../src/lib/paypal.ts", import.meta.url), "utf8");
   assert.doesNotMatch(source, /process\.env\.(SUPABASE|NEXT_PUBLIC)/);
   assert.match(source, /PAYPAL_ENV === "live" && process\.env\.ENSAYO !== "1"/);
+});
+
+test("www pasa a la dirección principal y las demás direcciones no cambian", () => {
+  const site = "https://tecnocorpacademy.com";
+  const r = mainAddress(new Request("https://www.tecnocorpacademy.com/cursos?q=a"), site);
+  assert.deepEqual([r.status, r.headers.get("location")], [308, "https://tecnocorpacademy.com/cursos?q=a"]);
+  for (const url of [site, "https://www.otra-empresa.com/", "https://copia.cuenta.workers.dev/"]) assert.equal(mainAddress(new Request(url), site), null);
+  assert.equal(mainAddress(new Request("https://www.tecnocorpacademy.com//otro.com/a"), site).headers.get("location"), "https://tecnocorpacademy.com//otro.com/a");
+  assert.equal(mainAddress(new Request("https://www.tecnocorpacademy.com/"), undefined), null);
+  assert.ok(isTestAddress(new Request("https://copia.cuenta.workers.dev/")) && !isTestAddress(new Request(site)));
+});
+
+test("el ensayo no puede reemplazar al sitio definitivo", () => {
+  const read = (name) => readFileSync(new URL(`../.github/workflows/${name}.yml`, import.meta.url), "utf8");
+  assert.match(read("ensayo"), /grep -q '"CRON_SECRET"'.*exit 1/);
+  assert.doesNotMatch(read("publicar"), /ENSAYO:/);
+  assert.match(read("publicar"), /NEXT_PUBLIC_SITE_URL: https:\/\/tecnocorpacademy\.com/);
 });

@@ -34,6 +34,11 @@ jobs:
         env:
           DATA_BACKEND: d1
           ENSAYO: "1"
+      - name: Compilación del sitio definitivo en Cloudflare
+        run: npm run build:vinext
+        env:
+          DATA_BACKEND: d1
+          NEXT_PUBLIC_SITE_URL: https://tecnocorpacademy.com
 
   sql:
     name: SQL PostgreSQL ${{ matrix.postgres }} (dos veces + pruebas)
