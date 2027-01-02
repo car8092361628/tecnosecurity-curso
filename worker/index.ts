@@ -1,14 +1,15 @@
 import handler from "vinext/server/fetch-handler";
 import { connectD1 } from "../src/lib/d1/conexion";
-import { cleanRequest, cronRequest } from "./request";
+import { cleanRequest, cronRequest, hideFromSearch } from "./request";
 
 type Ctx = { waitUntil(p: Promise<unknown>): void; passThroughOnException(): void };
 
 /** Entrada del sitio en Cloudflare Workers: atiende las visitas y ejecuta las tareas diarias. */
 const worker = {
-  fetch(request: Request, env: unknown, ctx: Ctx) {
+  async fetch(request: Request, env: unknown, ctx: Ctx) {
     connectD1(env as never);
-    return handler.fetch(cleanRequest(request), env as never, ctx as never);
+    const res = await handler.fetch(cleanRequest(request), env as never, ctx as never);
+    return (env as { ENSAYO?: string }).ENSAYO === "1" ? hideFromSearch(res) : res;
   },
 
   async scheduled(event: { cron: string }, env: unknown, ctx: Ctx) {

@@ -29,6 +29,11 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://ejemplo.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: clave-de-prueba
+      - name: Compilación del ensayo en Cloudflare (sin Supabase)
+        run: npm run build:vinext
+        env:
+          DATA_BACKEND: d1
+          ENSAYO: "1"
 
   sql:
     name: SQL PostgreSQL ${{ matrix.postgres }} (dos veces + pruebas)

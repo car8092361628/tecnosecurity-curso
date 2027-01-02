@@ -23,3 +23,10 @@ export function cronRequest(cron: string, siteUrl: string | undefined, secret: s
   if (!secret) throw new Error("Falta CRON_SECRET");
   return new Request(new URL(path, siteUrl || "https://tecnocorpacademy.com"), { headers: { authorization: `Bearer ${secret}` } });
 }
+
+/** La copia de ensayo no debe aparecer en Google junto al sitio verdadero. */
+export function hideFromSearch(res: Response): Response {
+  const copy = new Response(res.body, res);
+  copy.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return copy;
+}
