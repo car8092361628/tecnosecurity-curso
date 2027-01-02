@@ -47,6 +47,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Publicar
-        run: npx cf deploy --prebuilt
+        # --force: guardar una clave en el panel cuenta como cambio hecho fuera de aquí y, sin esto, Cloudflare detiene la publicación.
+        # Manda la configuración del repositorio; las claves de tipo Secret se conservan.
+        run: npx cf deploy --prebuilt --force
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
