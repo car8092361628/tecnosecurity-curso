@@ -10,8 +10,8 @@ jobs:
     name: Tipos, lint y compilación
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -59,7 +59,7 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Aplicar todos los SQL
         run: |
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/auth_stub.sql
@@ -88,7 +88,7 @@ jobs:
             psql -v ON_ERROR_STOP=1 -q -f "$t"
           done
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
