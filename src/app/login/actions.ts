@@ -3,6 +3,7 @@
 import { getT } from "@/i18n/server";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
+import { d1Binding } from "@/lib/d1/conexion";
 import { cleanCode, mfaState } from "@/lib/mfa";
 import { safePath } from "@/lib/safe-path";
 import { createClient } from "@/lib/supabase/server";
@@ -12,10 +13,14 @@ export async function signIn(formData: FormData) {
   const { t } = await getT();
   const supabase = await createClient();
   const next = safePath(formData.get("next"));
-  const { error } = await supabase.auth.signInWithPassword({
-    email: String(formData.get("email") ?? ""),
-    password: String(formData.get("password") ?? ""),
-  });
+  const email = String(formData.get("email") ?? "");
+  const { error } = await supabase.auth.signInWithPassword({ email, password: String(formData.get("password") ?? "") });
+  // La contraseña es correcta pero falta confirmar el correo: se envía un código y se pide.
+  if (error?.code === "email_not_confirmed" && d1Binding()) {
+    await rememberConfirmEmail(email.trim());
+    await supabase.auth.resend({ type: "signup", email });
+    redirect(`/confirmar-correo?next=${encodeURIComponent(next)}`);
+  }
   if (error) redirect(`/login?error=${encodeURIComponent(t("Correo o contraseña incorrectos."))}&next=${encodeURIComponent(next)}`);
   // Segundo paso: quien activó la app autenticadora escribe su código.
   if ((await mfaState(supabase)).needsCode) redirect(`/mfa?next=${encodeURIComponent(next)}`);

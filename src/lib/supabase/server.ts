@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient as createPlainClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
-import { withD1 } from "@/lib/d1/conexion";
+import { d1Binding, withD1 } from "@/lib/d1/conexion";
 import type { Actor } from "@/lib/d1/permisos";
 
 export function isSupabaseConfigured() {
@@ -11,6 +11,16 @@ export function isSupabaseConfigured() {
 }
 
 export async function createClient() {
+  const binding = d1Binding();
+  if (binding) {
+    const { siteSession } = await import("@/lib/cuentas/sitio");
+    const { auth, actor } = await siteSession(binding);
+    // De Supabase solo quedan los archivos, y allí esta sesión no existe: las descargas y subidas privadas llegan en la fase 4.
+    const supabase = createPlainClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    return withD1(Object.assign(supabase, { auth }) as unknown as SupabaseClient, actor);
+  }
   const cookieStore = await cookies();
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

@@ -19,6 +19,10 @@ export default defineConfig({
       DATA_BACKEND: bindings.text(process.env.DATA_BACKEND === "d1" ? "d1" : "supabase"),
       // Claves privadas: se cargan en Cloudflare, nunca aquí. Una clave sin declarar no llega a process.env en las pruebas locales.
       SUPABASE_SERVICE_ROLE_KEY: bindings.secret(),
+      // Cuentas en D1: AUTH_SECRET firma las sesiones (32 letras o más) y las de Google encienden su botón.
+      AUTH_SECRET: bindings.secret(),
+      GOOGLE_CLIENT_ID: bindings.secret(),
+      GOOGLE_CLIENT_SECRET: bindings.secret(),
       CRON_SECRET: bindings.secret(),
       PAYPAL_ENV: bindings.secret(),
       PAYPAL_CLIENT_ID: bindings.secret(),
