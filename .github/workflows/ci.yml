@@ -85,5 +85,13 @@ jobs:
       - name: D1 tiene las mismas tablas, validaciones, permisos, reglas al guardar y funciones
         run: node --experimental-strip-types --test tests/d1/equivalencia.mjs tests/d1/escritura.mjs tests/d1/consultas.mjs tests/d1/acciones.mjs
 
+      - name: El sitio recibe las mismas respuestas de Supabase (PostgREST) y de D1
+        run: |
+          curl -fsSL -o /tmp/postgrest.tar.xz https://github.com/PostgREST/postgrest/releases/download/v13.0.4/postgrest-v13.0.4-linux-static-x86-64.tar.xz
+          echo "a0052c8d4726f52349e0298f98da51140ef4941855548590ee88331afa617811  /tmp/postgrest.tar.xz" | sha256sum -c
+          mkdir -p /tmp/postgrest && tar -xJf /tmp/postgrest.tar.xz -C /tmp/postgrest
+          npm ci
+          POSTGREST=/tmp/postgrest/postgrest node --experimental-strip-types --test tests/d1/cliente.mjs
+
       - name: Huella de la base (para comparar con Staging y producción)
         run: psql -v ON_ERROR_STOP=1 -f supabase/huella.sql

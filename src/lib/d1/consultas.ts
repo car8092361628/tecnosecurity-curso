@@ -33,7 +33,7 @@ const ago = (days: string) => `strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-' || ${da
 const between = (value: string, low: number, high: number) => `min(max(${value}, ${low}), ${high})`;
 /** Minúsculas también en las letras con tilde, que lower() de SQLite no cambia. */
 const ACCENTS = [["Á", "á"], ["É", "é"], ["Í", "í"], ["Ó", "ó"], ["Ú", "ú"], ["Ü", "ü"], ["Ñ", "ñ"]] as const;
-const lowered = (text: string) => `lower(${ACCENTS.reduce((sql, [upper, lower]) => `replace(${sql}, '${upper}', '${lower}')`, text)})`;
+export const lowered = (text: string) => `lower(${ACCENTS.reduce((sql, [upper, lower]) => `replace(${sql}, '${upper}', '${lower}')`, text)})`;
 const contains = (text: string, search: string) => `instr(${lowered(text)}, ${lowered(search)}) > 0`;
 
 const countSince = (table: string, column: string, days: number, extra = "") =>

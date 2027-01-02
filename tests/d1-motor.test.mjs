@@ -4,10 +4,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { ACTIONS, callAction } from "../src/lib/d1/acciones.ts";
+import { createD1Client } from "../src/lib/d1/cliente.ts";
+import { fromBinding } from "../src/lib/d1/conexion.ts";
 import { READS, callRead } from "../src/lib/d1/consultas.ts";
 import { SERVER, deleteBatch, insertBatch, updateBatch, writeError } from "../src/lib/d1/escritura.ts";
 import { RULES, actorParams, rowCheck, rowFilter } from "../src/lib/d1/permisos.ts";
 import { DATA, SEATS } from "./d1/datos.mjs";
+import { SITE_READS } from "./d1/lecturas.mjs";
 
 let mf;
 let db;
@@ -217,4 +220,38 @@ test("si otra persona cambia lo leído, la función empieza de nuevo", async () 
   assert.equal(writes, 2);
   const saved = await db.prepare("SELECT display_name FROM instructors WHERE user_id = ? AND tenant_id = ?").bind(DATA.users[6].id, args.p_tenant).first();
   assert.equal(saved.display_name, "Recién Cambiado");
+});
+
+// --- Cliente del sitio -------------------------------------------------------------------------------
+
+test("D1 responde todas las lecturas del sitio", async () => {
+  for (const caller of [SERVER, root, { userId: DATA.users[4].id, mfa: true }]) {
+    const client = createD1Client(fromBinding(db), async () => caller);
+    for (const [table, columns] of SITE_READS) {
+      const { data, error } = await client.from(table).select(columns).limit(50);
+      assert.ok(data || error.code === "42501", `${table}: ${columns}: ${error?.message}`);
+    }
+  }
+});
+
+test("los nombres se ordenan en español y una búsqueda ignora mayúsculas", async () => {
+  const client = createD1Client(fromBinding(db), async () => SERVER);
+  const tenant_id = DATA.tenants[1].id;
+  const names = ["Zapata", "ábaco", "Ñandú", "nube", "Oso"];
+  assert.equal((await client.from("groups").insert(names.map((name) => ({ tenant_id, name })))).error, null);
+  const { data } = await client.from("groups").select("name").in("name", names).order("name");
+  assert.deepEqual(data.map((g) => g.name), ["ábaco", "nube", "Ñandú", "Oso", "Zapata"]);
+  assert.equal((await client.from("groups").select("name").ilike("name", "%ÑANDÚ%").single()).data.name, "Ñandú");
+});
+
+test("un nombre de tabla o columna raro no llega a la base", async () => {
+  const client = createD1Client({ batch: () => assert.fail("llegó a la base") }, async () => SERVER);
+  const asks = [
+    () => client.from("users; --").select("id"), () => client.from("courses").select("id").eq('id" OR 1=1 --', 1), () => client.from("courses").select("id").order("id desc"),
+    () => client.from("courses").select("id, (select 1)"),
+  ];
+  for (const ask of asks) {
+    const failed = await (async () => (await ask()).error)().catch((e) => e);
+    assert.equal(failed.code, "PGRST100");
+  }
 });

@@ -14,6 +14,9 @@ export default defineConfig({
     triggers: [triggers.scheduled({ schedule: "0 9 * * *" }), triggers.scheduled({ schedule: "0 10 * * *" })],
     env: {
       ASSETS: bindings.assets(),
+      // Base de datos nueva. El sitio la usa solo si se compila con DATA_BACKEND=d1; si no, sigue en Supabase.
+      DB: bindings.d1({ name: "tecnosecurity-curso" }),
+      DATA_BACKEND: bindings.text(process.env.DATA_BACKEND === "d1" ? "d1" : "supabase"),
       // Claves privadas: se cargan en Cloudflare, nunca aquí. Una clave sin declarar no llega a process.env en las pruebas locales.
       SUPABASE_SERVICE_ROLE_KEY: bindings.secret(),
       CRON_SECRET: bindings.secret(),
