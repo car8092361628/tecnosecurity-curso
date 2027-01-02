@@ -13,7 +13,7 @@ import { formatMinutes, KIND_ICON, KIND_LABEL, orderCurriculum, type SyllabusRow
 import { enroll, saveReview, deleteReview } from "./actions";
 import { CourseCheckout } from "@/components/course-checkout";
 import { AddToCart } from "@/components/add-to-cart";
-import { formatPrice, isPayPalConfigured } from "@/lib/paypal";
+import { formatPrice, paypalButtonId } from "@/lib/paypal";
 import { TRANSFER, transferRequest, transferWhatsapp } from "@/lib/transfers";
 import { DEFAULT_TENANT_SLUG } from "@/lib/tenant";
 import { tenantCourses } from "@/lib/tenant-courses";
@@ -144,7 +144,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
     stat?.students ? t(stat.students === 1 ? "{n} alumno" : "{n} alumnos", { n: stat.students }) : null,
   ].filter(Boolean);
   const startHref = first ? `/cursos/${slug}/${first.id}` : null;
-  const paypalClientId = isPayPalConfigured() ? process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID! : null;
+  const paypalClientId = paypalButtonId();
 
   // Pago por transferencia: solo si la empresa configuró su WhatsApp en Ventas.
   let transfer: { pending: ReturnType<typeof transferRequest> | null } | null = null;

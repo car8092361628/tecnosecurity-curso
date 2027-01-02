@@ -6,7 +6,7 @@ import { SetupNotice } from "@/components/setup-notice";
 import { CourseCheckout } from "@/components/course-checkout";
 import { cartCourses } from "@/lib/cart";
 import { CART_MAX } from "@/lib/cart-ids";
-import { formatPrice, isPayPalConfigured } from "@/lib/paypal";
+import { formatPrice, paypalButtonId } from "@/lib/paypal";
 import { removeCourse } from "./actions";
 
 export const generateMetadata = pageMetadata("Tu carrito", { robots: { index: false } });
@@ -66,7 +66,7 @@ export default async function CartPage({ searchParams }: PageProps<"/carrito">) 
             <div className="mt-1">
               {user ? (
                 // Al cambiar los cursos se vuelve a pedir el cupón: el descuento mostrado era para la lista anterior.
-                <CourseCheckout key={courses.map((c) => c.id).join()} courseIds={courses.map((c) => c.id)} clientId={isPayPalConfigured() ? process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID! : null} paypalLocale={await getPayPalLocale()} priceLabel={total} />
+                <CourseCheckout key={courses.map((c) => c.id).join()} courseIds={courses.map((c) => c.id)} clientId={paypalButtonId()} paypalLocale={await getPayPalLocale()} priceLabel={total} />
               ) : (
                 <>
                   <p className="mb-3 text-3xl font-extrabold">{total}</p>

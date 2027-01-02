@@ -12,6 +12,9 @@ const SERVICES = [
   "BUNNY_STREAM_TOKEN_KEY",
 ];
 
+/** Las claves del sitio, sin la de las sesiones, que aparecen en la lista que entrega Cloudflare. */
+export const loadedSecrets = (list: string): string[] => [...ACCOUNTS, ...SERVICES].filter((name) => name !== "AUTH_SECRET" && list.includes(`"${name}"`));
+
 /**
  * Claves privadas que Cloudflare exige para publicar el sitio. En el ensayo solo se pide la que firma las sesiones:
  * sin las demás, la copia no puede enviar correos, cobrar ni tocar los videos reales. `extra` agrega las que se

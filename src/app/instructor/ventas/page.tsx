@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireInstructor } from "@/lib/auth";
-import { formatPrice } from "@/lib/paypal";
+import { formatMoney } from "@/lib/paypal";
 import { savePayoutEmail } from "./actions";
 
 export const metadata = { title: "Mis ventas" };
@@ -34,9 +34,9 @@ export default async function InstructorSales({ searchParams }: PageProps<"/inst
       {typeof sp.error === "string" && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{sp.error}</p>}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        <div className="card"><p className="text-sm text-slate-500">Ganado en total</p><p className="mt-1 text-2xl font-bold">{formatPrice(earned)}</p><p className="text-xs text-slate-500">{me?.sales ?? 0} ventas</p></div>
-        <div className="card"><p className="text-sm text-slate-500">Ya te pagamos</p><p className="mt-1 text-2xl font-bold">{formatPrice(paid)}</p></div>
-        <div className="card border-brand-600/40"><p className="text-sm text-slate-500">Por cobrar</p><p className="mt-1 text-2xl font-bold text-brand-700">{formatPrice(Math.max(0, earned - paid))}</p></div>
+        <div className="card"><p className="text-sm text-slate-500">Ganado en total</p><p className="mt-1 text-2xl font-bold">{formatMoney(earned)}</p><p className="text-xs text-slate-500">{me?.sales ?? 0} ventas</p></div>
+        <div className="card"><p className="text-sm text-slate-500">Ya te pagamos</p><p className="mt-1 text-2xl font-bold">{formatMoney(paid)}</p></div>
+        <div className="card border-brand-600/40"><p className="text-sm text-slate-500">Por cobrar</p><p className="mt-1 text-2xl font-bold text-brand-700">{formatMoney(Math.max(0, earned - paid))}</p></div>
       </div>
 
       <form action={savePayoutEmail} className="card mt-6 flex flex-wrap items-end gap-3">
@@ -56,8 +56,8 @@ export default async function InstructorSales({ searchParams }: PageProps<"/inst
               <tr key={s.id} className="border-t border-slate-100">
                 <td className="p-3">{s.completed_at ? new Date(s.completed_at).toLocaleDateString("es") : ""}</td>
                 <td className="p-3">{s.course_title}{s.status === "refunded" && <span className="ml-2 rounded bg-red-50 px-1.5 text-xs text-red-700">Reembolsado</span>}</td>
-                <td className="p-3 text-right">{formatPrice(s.amount_cents)}</td>
-                <td className={`p-3 text-right font-semibold ${s.status === "refunded" ? "text-slate-400 line-through" : ""}`}>{formatPrice(s.instructor_cents)} <span className="font-normal text-slate-400">({s.instructor_share}%)</span></td>
+                <td className="p-3 text-right">{formatMoney(s.amount_cents)}</td>
+                <td className={`p-3 text-right font-semibold ${s.status === "refunded" ? "text-slate-400 line-through" : ""}`}>{formatMoney(s.instructor_cents)} <span className="font-normal text-slate-400">({s.instructor_share}%)</span></td>
               </tr>
             ))}
             {(sales ?? []).length === 0 && <tr><td colSpan={4} className="p-4 text-slate-500">Todavía no tienes ventas.</td></tr>}
@@ -68,7 +68,7 @@ export default async function InstructorSales({ searchParams }: PageProps<"/inst
       <h2 className="mt-10 text-xl font-bold">Pagos recibidos</h2>
       <ul className="mt-3 space-y-2 text-sm">
         {(payouts ?? []).map((p) => (
-          <li key={p.id} className="card flex justify-between gap-3"><span>{new Date(p.paid_at).toLocaleDateString("es")} {p.note && <span className="text-slate-500">· {p.note}</span>}</span><strong>{formatPrice(p.amount_cents)}</strong></li>
+          <li key={p.id} className="card flex justify-between gap-3"><span>{new Date(p.paid_at).toLocaleDateString("es")} {p.note && <span className="text-slate-500">· {p.note}</span>}</span><strong>{formatMoney(p.amount_cents)}</strong></li>
         ))}
         {(payouts ?? []).length === 0 && <li className="text-slate-500">Aún no hay pagos registrados.</li>}
       </ul>

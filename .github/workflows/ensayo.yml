@@ -28,20 +28,25 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Ver qué claves tiene la copia en Cloudflare
+        # Solo los nombres: Cloudflare nunca devuelve los valores. Si no responde, la tarea se detiene aquí.
+        run: |
+          npx cf workers secrets list --worker tecnosecurity-curso > "$RUNNER_TEMP/lista.json"
+          # Firma las sesiones y cifra las apps autenticadoras: cambiarla obligaría a todos a activarlas otra vez.
+          grep -q '"AUTH_SECRET"' "$RUNNER_TEMP/lista.json" || { echo "No se ve la clave AUTH_SECRET de la copia"; exit 1; }
+          node --experimental-strip-types --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { loadedSecrets } from "./worker/claves.ts";
+            console.log(`CLAVES_ENSAYO=${loadedSecrets(readFileSync(process.argv[1], "utf8")).join(",")}`);
+          ' "$RUNNER_TEMP/lista.json" | tee -a "$GITHUB_ENV"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - run: npm run build:vinext
       - name: Crear las tablas que falten
         run: npx cf d1 migrations apply "$BASE" --dir d1/migrations
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Publicar
-        run: |
-          claves=()
-          # La clave que firma las sesiones se crea una sola vez, al azar, y solo queda guardada en Cloudflare.
-          if ! npx cf workers secrets list --worker tecnosecurity-curso 2>/dev/null | grep -q '"AUTH_SECRET"'; then
-            umask 077
-            printf '{"AUTH_SECRET":"%s"}' "$(openssl rand -hex 32)" > "$RUNNER_TEMP/claves.json"
-            claves=(--secrets-file "$RUNNER_TEMP/claves.json")
-          fi
-          npx cf deploy --prebuilt "${claves[@]}"
+        run: npx cf deploy --prebuilt
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
