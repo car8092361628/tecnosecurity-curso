@@ -1,7 +1,5 @@
 // Las funciones de la base que solo leen (informes, catálogo, panel general), con los mismos nombres, argumentos y
 // permisos que en supabase/*.sql. tests/d1/consultas.mjs compara sus resultados con los de Postgres.
-//
-// Falta, de expired_documents, los archivos sueltos que no están en ninguna tabla (fase del almacén de archivos).
 import {
   actorParams, courseInTenant, courseVisible, editsCourse, enrolled, superAdmin, tenantAdmin, UID, type Actor,
 } from "./permisos.ts";
@@ -316,6 +314,11 @@ export const READS = {
           AND max(a.updated_at, coalesce(a.reviewed_at, ''), f.created_at) < ${ago("max(?3, 30)")})
         OR (a.status IN ('approved', 'suspended')
           AND max(coalesce(a.approved_at, ''), coalesce(a.last_revalidated_at, ''), coalesce(a.reviewed_at, ''), f.created_at) < ${ago("max(?4, 30)")})
+      UNION ALL
+      SELECT o.bucket, o.path FROM stored_files o
+      WHERE o.created_at < ${ago("7")} AND (
+        (o.bucket = 'application-files' AND NOT EXISTS (SELECT 1 FROM application_files f WHERE f.path = o.path))
+        OR (o.bucket = 'academic-files' AND NOT EXISTS (SELECT 1 FROM academic_records r WHERE r.document_path = o.path)))
       LIMIT ${between("?5", 1, 1000)}`,
   },
 } as const satisfies Readonly<Record<string, Read>>;

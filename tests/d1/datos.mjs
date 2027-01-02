@@ -141,6 +141,25 @@ for (let n = assignment_submissions.length - 1; n >= 0; n--) {
 }
 assignment_submissions.push({ id: id(9, 900), lesson_id: graded.lesson.id, course_id: graded.lesson.course_id, user_id: graded.member.user_id, grade: 80 });
 
+// --- Archivos ----------------------------------------------------------------------------------------
+// Sin sorteos, para no cambiar el resto de los datos.
+lessons.forEach((l, n) => { l.file_path = n % 2 ? `${l.course_id}/leccion-${n}.pdf` : null; });
+assignment_submissions.forEach((s, n) => { s.file_path = n % 4 ? `${s.course_id}/${s.user_id}/entrega-${n}.pdf` : null; });
+academic_records.forEach((r, n) => { r.document_path = n % 3 ? `${r.user_id}/titulo-${n}.pdf` : null; });
+const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+const stored = new Map();
+/** `stored_files` en D1 y `storage.objects` en Supabase. */
+const store = (bucket, path, days = 30) => path && stored.set(`${bucket}|${path}`, { bucket, path, created_at: daysAgo(days) });
+for (const l of lessons) store("course-files", l.file_path);
+for (const s of assignment_submissions) store("submissions", s.file_path);
+application_files.forEach((f, n) => n % 5 && store("application-files", f.path));
+academic_records.forEach((r) => store("academic-files", r.document_path));
+applications.forEach((a, n) => store("application-files", `${a.id}/suelto-${n}.pdf`, n % 2 ? 30 : 2));
+users.slice(0, 12).forEach((u, n) => store("academic-files", `${u.id}/suelto-${n}.pdf`, n % 2 ? 30 : 2));
+courses.forEach((c, n) => { store("course-files", `${c.id}/suelto-${n}.pdf`); store("submissions", `${c.id}/${users[n % users.length].id}/suelta-${n}.pdf`); });
+tenants.forEach((t) => store("tenant-logos", `${t.id}/logo.png`));
+export const FILES = [...stored.values()];
+
 /** En orden de creación: cada tabla va después de las que necesita. */
 export const DATA = {
   users, profiles, tenants, tenant_domains, memberships, instructors, categories, courses, course_licenses, enrollments, sections, lessons, progress,

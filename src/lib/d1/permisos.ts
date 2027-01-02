@@ -120,10 +120,10 @@ const memberOfRowTenant =
 const ownProgress = and(own, (r) => enrolled(lessonCourse(`${r}.lesson_id`)));
 const ownsApplication = (application: string) =>
   `EXISTS (SELECT 1 FROM applications WHERE id = ${application} AND user_id = ${UID})`;
-const editsApplication: Rule = (r) =>
+export const editsApplication: Rule = (r) =>
   `(${superAdmin} OR EXISTS (SELECT 1 FROM applications
     WHERE id = ${r}.application_id AND user_id = ${UID} AND status IN ('draft', 'needs_changes')))`;
-const viewsApplication: Rule = (r) => `(${superAdmin} OR ${ownsApplication(`${r}.application_id`)})`;
+export const viewsApplication: Rule = (r) => `(${superAdmin} OR ${ownsApplication(`${r}.application_id`)})`;
 
 // --- Reglas por tabla --------------------------------------------------------------------------------
 

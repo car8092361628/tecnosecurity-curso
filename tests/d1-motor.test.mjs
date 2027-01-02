@@ -188,6 +188,7 @@ test("D1 ejecuta las funciones que escriben", async () => {
     log_error: { p_tenant: null, p_source: null, p_message: "x", p_digest: null, p_path: null, p_stack: null, p_user_agent: null },
     submit_sales_lead: { p_tenant: null, p_name: "Ana", p_company: "Empresa", p_email: "a@b.com" },
     submit_report: { p_tenant: tenant_id, p_type: "course", p_target: exam.course_id, p_reason: "otro", p_details: null }, admin_purge_old: {},
+    forget_documents: { p_paths: ["no/existe.pdf"] },
   };
   assert.deepEqual(Object.keys({ start_exam_attempt: 1, submit_exam_attempt: 1, ...calls }).sort(), Object.keys(ACTIONS).sort());
   for (const [name, args] of Object.entries(calls)) {

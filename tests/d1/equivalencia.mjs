@@ -17,7 +17,7 @@ test("D1 tiene las mismas tablas y columnas", () => {
     assert.deepEqual(actual, expected, table);
   }
   const extra = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map((t) => t.name);
-  assert.deepEqual(extra.filter((t) => !TABLES.includes(t)), ["users"]);
+  assert.deepEqual(extra.filter((t) => !TABLES.includes(t)).sort(), ["stored_files", "users"]);
 });
 
 test("D1 acepta y rechaza los mismos valores", () => {

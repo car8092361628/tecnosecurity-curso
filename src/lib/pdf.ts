@@ -1,6 +1,8 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type RGB } from "pdf-lib";
 import QRCode from "qrcode";
+import { LOGOS_ROUTE, readLogo } from "@/lib/archivos/almacen";
 import { MODALITY_LABEL, formatDate, verifyUrl } from "@/lib/certificates";
+import { fileStore } from "@/lib/d1/conexion";
 import { LOGO_JPEG_BASE64 } from "@/lib/logo-data";
 import type { Tenant } from "@/lib/tenant";
 
@@ -20,14 +22,20 @@ function hexToRgb(hex: string, fallback: RGB) {
   return m ? rgb(parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255) : fallback;
 }
 
+async function logoBytes(url: string, origin: string): Promise<Uint8Array | null> {
+  const store = url.startsWith(LOGOS_ROUTE) ? fileStore() : undefined;
+  if (store) return readLogo(store.files, url);
+  const res = await fetch(new URL(url, origin), { signal: AbortSignal.timeout(5000) });
+  return res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
+}
+
 // Logo de la empresa: el de TecnoSecurity va incrustado; el de las demás se descarga de su URL (PNG o JPG).
 async function loadLogo(pdf: PDFDocument, tenant: Pick<Tenant, "logo_url">, origin: string) {
   if (!tenant.logo_url) return null;
   if (tenant.logo_url === "/logo.png") return pdf.embedJpg(Buffer.from(LOGO_JPEG_BASE64, "base64"));
   try {
-    const res = await fetch(new URL(tenant.logo_url, origin), { signal: AbortSignal.timeout(5000) });
-    if (!res.ok) return null;
-    const bytes = new Uint8Array(await res.arrayBuffer());
+    const bytes = await logoBytes(tenant.logo_url, origin);
+    if (!bytes) return null;
     if (bytes[0] === 0x89 && bytes[1] === 0x50) return await pdf.embedPng(bytes);
     if (bytes[0] === 0xff && bytes[1] === 0xd8) return await pdf.embedJpg(bytes);
   } catch {

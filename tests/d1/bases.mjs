@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { DATA } from "./datos.mjs";
+import { DATA, FILES } from "./datos.mjs";
 
 const host = process.env.PGHOST ?? "localhost";
 if (!["localhost", "127.0.0.1"].includes(host) && !host.startsWith("/")) throw new Error("Esta prueba solo se ejecuta contra un Postgres local");
@@ -48,6 +48,8 @@ for (const [table, rows] of Object.entries(DATA)) {
   }
 }
 
+for (const f of FILES) db.prepare("INSERT INTO stored_files (bucket, path, created_at) VALUES (?, ?, ?)").run(f.bucket, f.path, f.created_at);
+
 export const installTriggers = () => triggers.forEach((sql) => db.exec(sql));
 
 // Sin disparadores ni claves foráneas: así entran tal cual.
@@ -55,6 +57,8 @@ export const LOAD = `
   set local session_replication_role = replica;
   set local jit = off;
   truncate ${TABLES.join(", ")}, auth.users cascade;
+  truncate storage.objects;
+  insert into storage.objects (bucket_id, name, created_at) select e->>'bucket', e->>'path', (e->>'created_at')::timestamptz from jsonb_array_elements(${quote(FILES)}) e;
   ${Object.entries(DATA)
     .map(([table, rows]) => {
       const name = table === "users" ? "auth.users" : `public.${table}`;

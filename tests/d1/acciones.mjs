@@ -321,6 +321,13 @@ for (const who of [as(root), as(root, false), anyone(), SERVER]) {
   const old = (days) => ({ created_at: inMinutes(-days * 1440) });
   add([change("page_views", old(181), "id < 3"), change("app_errors", { ...old(31), resolved: true }, "id < 4"), change("app_errors", old(31), "id = 4")], ["admin_purge_old", {}, who]);
 }
+const paths = [...new Set(DATA.application_files.map((f) => f.path))];
+for (const some of [paths, paths.slice(0, 3), [], ["no/existe.pdf"]]) {
+  const gone = some.slice(0, 2).map((p) => `'${p}'`);
+  const lost = { postgres: `delete from storage.objects where name in (${gone})`, sqlite: `DELETE FROM stored_files WHERE path IN (${gone})` };
+  add([], ["forget_documents", { p_paths: some }, SERVER]);
+  if (gone.length) add([lost], ["forget_documents", { p_paths: some }, SERVER]);
+}
 // Cada función, llamada por quien no puede.
 for (const name of Object.keys(ACTIONS)) {
   const { args } = cases.flatMap((c) => c.steps).find((s) => s.name === name);
@@ -332,10 +339,13 @@ for (const name of Object.keys(ACTIONS)) {
 const VERIFIED = DATA.users.slice(0, 9).map((u) => `'${u.id}'`);
 const changesFor = (engine, { before }) => before.map((sql) => withTimes(sql[engine] ?? sql));
 
+/** Las listas de textos se escriben como las de Postgres. */
+const pgArguments = (args) => (args.p_paths ? { p_paths: `{${args.p_paths.map((p) => `"${p}"`)}}` } : args);
+
 function runPostgres() {
   const input = cases.map((c) => ({
     before: changesFor("postgres", c),
-    steps: c.steps.map(({ name, args, caller }) => ({ name, args, server: caller === SERVER, user: caller.userId ?? "", mfa: Boolean(caller.mfa) })),
+    steps: c.steps.map(({ name, args, caller }) => ({ name, args: pgArguments(args), server: caller === SERVER, user: caller.userId ?? "", mfa: Boolean(caller.mfa) })),
   }));
   return postgres(`set local timezone = 'UTC'; ${LOAD}
     update ${pgName("users")} set email_confirmed_at = now(), confirmation_sent_at = now() where id in (${VERIFIED});

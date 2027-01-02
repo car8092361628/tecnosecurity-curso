@@ -1,4 +1,4 @@
-import { createBrowserSupabase } from "@/lib/supabase/browser";
+import { createBrowserSupabase, ownBackend } from "@/lib/supabase/browser";
 
 // Registro de visitas y errores desde el navegador. Solo se guarda la ruta (sin parámetros), el sitio de
 // origen, el tipo de dispositivo y un identificador anónimo del navegador; nunca correos ni contraseñas.
@@ -13,7 +13,7 @@ export function setTelemetryTenant(id: string | null) {
 }
 
 function enabled() {
-  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+  return ownBackend || Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 }
 
 function deviceType() {
