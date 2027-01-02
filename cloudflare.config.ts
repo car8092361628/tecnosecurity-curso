@@ -22,7 +22,7 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       // Base de datos nueva. El sitio la usa solo si se compila con DATA_BACKEND=d1; si no, sigue en Supabase.
-      DB: bindings.d1({ name: "tecnosecurity-curso" }),
+      DB: bindings.d1({ id: "7c2864be-3726-4281-b239-466a7c29f4fd", name: "tecnosecurity-curso" }),
       // Archivos (almacén R2), también solo con DATA_BACKEND=d1.
       FILES: bindings.r2({ name: "tecnosecurity-archivos" }),
       DATA_BACKEND: bindings.text(d1 ? "d1" : "supabase"),
