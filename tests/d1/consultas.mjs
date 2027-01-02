@@ -72,6 +72,10 @@ DATA.profiles.pop();
 
 const { LOAD, columnsOf, db, postgres, quote } = await import("./bases.mjs");
 
+// Una de cada tres personas confirmó su correo.
+const VERIFIED = DATA.users.filter((_, n) => n % 3 === 0).map((u) => `'${u.id}'`).join(", ");
+db.exec(`UPDATE users SET email_verified = 1 WHERE id IN (${VERIFIED})`);
+
 // --- Casos -------------------------------------------------------------------------------------------
 const people = [{ userId: null, mfa: false }, ...DATA.users.flatMap((u) => [{ userId: u.id, mfa: true }, { userId: u.id, mfa: false }])];
 const ids = (table) => DATA[table].map((row) => row.id);
@@ -106,6 +110,7 @@ for (const a of DATA.exam_attempts) cases.push({ name: "exam_attempt_questions",
 function runPostgres() {
   const input = cases.map(({ name, args, caller }) => ({ name, args, server: caller === SERVER, user: caller.userId ?? "", mfa: Boolean(caller.mfa) }));
   return postgres(`set local timezone = 'UTC'; ${LOAD}
+    update auth.users set email_confirmed_at = now(), confirmation_sent_at = now() where id in (${VERIFIED});
     create temp table r (n int, res jsonb) on commit drop;
     do $t$
     declare c record; v_res jsonb; v_args text; v_state text; v_msg text;

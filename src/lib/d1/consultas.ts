@@ -1,8 +1,7 @@
 // Las funciones de la base que solo leen (informes, catálogo, panel general), con los mismos nombres, argumentos y
 // permisos que en supabase/*.sql. tests/d1/consultas.mjs compara sus resultados con los de Postgres.
 //
-// Faltan dos, que dependen de otras fases: my_email_verified (cuentas) y, de expired_documents, los archivos sueltos
-// que no están en ninguna tabla (almacén de archivos).
+// Falta, de expired_documents, los archivos sueltos que no están en ninguna tabla (fase del almacén de archivos).
 import {
   actorParams, courseInTenant, courseVisible, editsCourse, enrolled, superAdmin, tenantAdmin, UID, type Actor,
 } from "./permisos.ts";
@@ -264,12 +263,15 @@ export const READS = {
         FROM courses c JOIN tenants t ON t.id = c.tenant_id LEFT JOIN enrollments e ON e.course_id = c.id
         WHERE c.published = 1 GROUP BY c.id ORDER BY enrollments DESC, c.title LIMIT 10`)}) AS value`,
   },
+  my_email_verified: {
+    access: "signed-in", scalar: true, booleans: ["value"],
+    sql: `SELECT EXISTS (SELECT 1 FROM users u WHERE u.id = ${UID} AND u.email_verified = 1) AS value`,
+  },
   admin_users: {
     access: "signed-in", args: { p_search: { type: "text", default: "" }, p_limit: { type: "integer", default: 200 } }, requires: superAdmin,
     booleans: ["is_super_admin"],
     sql: `SELECT u.id AS user_id, u.email, p.first_name, p.last_name, u.created_at,
-        -- La última entrada sale de las sesiones, que llegan con la fase de cuentas.
-        NULL AS last_sign_in_at, coalesce(p.is_super_admin, 0) AS is_super_admin,
+        u.last_sign_in_at, coalesce(p.is_super_admin, 0) AS is_super_admin,
         (SELECT group_concat(label, ', ') FROM (SELECT t.name || CASE WHEN m.role = 'admin' THEN ' (admin)' ELSE '' END AS label
           FROM memberships m JOIN tenants t ON t.id = m.tenant_id WHERE m.user_id = u.id ORDER BY t.name)) AS tenants,
         (SELECT count(*) FROM enrollments e WHERE e.user_id = u.id) AS enrollments,

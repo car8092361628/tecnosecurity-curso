@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { d1Binding } from "@/lib/d1/conexion";
 import { safePath } from "@/lib/safe-path";
 import { confirmEmailCode, pendingConfirmEmail, resendEmailCode } from "../login/actions";
 
@@ -51,7 +52,8 @@ export default async function ConfirmEmailPage({ searchParams }: PageProps<"/con
               <input type="hidden" name="next" value={next} />
               <button className="text-sm font-semibold text-brand-700 hover:underline">No me llegó: enviar otro código</button>
             </form>
-            <p className="mt-4 text-center text-xs text-slate-500">También puedes abrir el enlace del correo en este mismo navegador.</p>
+            {/* Con las cuentas en D1 el correo trae solo el código. */}
+            {!d1Binding() && <p className="mt-4 text-center text-xs text-slate-500">También puedes abrir el enlace del correo en este mismo navegador.</p>}
           </>
         ) : (
           <p className="mt-4 text-sm text-slate-600">

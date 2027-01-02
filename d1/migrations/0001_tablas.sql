@@ -8,13 +8,19 @@
 --
 -- tests/d1/equivalencia.mjs compara estas reglas con las de Postgres.
 
--- Sustituye a auth.users de Supabase. El resto de las tablas de cuentas llega con la fase 3.
+-- Sustituye a auth.users de Supabase. El resto de las tablas de cuentas está en 0003.
 CREATE TABLE users (
   id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (random() & 3), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))),
   email TEXT NOT NULL UNIQUE CHECK (email = lower(email)),
   email_verified INTEGER NOT NULL DEFAULT 0 CHECK (email_verified IN (0, 1)),
   name TEXT NOT NULL DEFAULT '',
   image TEXT,
+  -- Lo que la persona escribe al registrarse. El perfil se crea con esto y después se edita en `profiles`.
+  first_name TEXT NOT NULL DEFAULT '',
+  last_name TEXT NOT NULL DEFAULT '',
+  company_name TEXT NOT NULL DEFAULT '',
+  signup_tenant TEXT,
+  last_sign_in_at TEXT CHECK (last_sign_in_at IS strftime('%Y-%m-%dT%H:%M:%fZ', last_sign_in_at)),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) CHECK (created_at IS strftime('%Y-%m-%dT%H:%M:%fZ', created_at)),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) CHECK (updated_at IS strftime('%Y-%m-%dT%H:%M:%fZ', updated_at))
 ) STRICT;

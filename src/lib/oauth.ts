@@ -1,11 +1,14 @@
+import { d1Binding } from "@/lib/d1/conexion";
+
 export type OAuthProvider = "google" | "apple";
 
 /**
- * Proveedores de inicio de sesión que están activos en Supabase
- * (Authentication → Sign In / Providers). Así los botones solo aparecen
+ * Proveedores de inicio de sesión activos: en Supabase, los de Authentication → Sign In / Providers;
+ * con las cuentas en D1, Google si están sus claves. Así los botones solo aparecen
  * cuando el proveedor ya está configurado.
  */
 export async function enabledOAuthProviders(): Promise<OAuthProvider[]> {
+  if (d1Binding()) return process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? ["google"] : [];
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return [];

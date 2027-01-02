@@ -1,9 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { contentSecurityPolicy } from "@/lib/csp";
+import { d1Binding } from "@/lib/d1/conexion";
 
 /**
- * Renueva la sesión de Supabase en cada visita y guarda las cookies nuevas en la respuesta.
+ * Renueva la sesión (de Supabase o de D1) en cada visita y guarda las cookies nuevas en la respuesta.
  * Sin esto, las páginas del servidor no pueden guardar la sesión renovada y el usuario queda
  * desconectado cuando vence (aproximadamente una hora después de entrar).
  */
@@ -23,6 +24,16 @@ export async function proxy(request: NextRequest) {
     return res;
   };
   let response = next();
+  const binding = d1Binding();
+  if (binding) {
+    const { renewSession } = await import("@/lib/cuentas/sitio");
+    const renewed = await renewSession(binding, request);
+    if (!renewed.length) return response;
+    renewed.forEach(({ name, value }) => request.cookies.set(name, value));
+    response = next();
+    renewed.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+    return response;
+  }
   if (!url || !key) return response;
 
   const supabase = createServerClient(url, key, {
