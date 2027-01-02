@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { addDomain, createTenant, removeDomain, setTenantActive, updateTenantIdentity } from "../empresa/actions";
 import { supabaseAuthConfigured, vercelConfigured, vercelDomainStatus, type DomainStatus } from "@/lib/domains";
+import { ownBackend } from "@/lib/supabase/browser";
 
 export const metadata = { title: "Empresas" };
 
@@ -30,8 +31,8 @@ export default async function TenantsAdmin({ searchParams }: PageProps<"/admin/e
   const { data: idData, error: idError } = await supabase.rpc("tenant_private");
   const identities = new Map(((idData ?? []) as IdentityRow[]).map((r) => [r.tenant_id, r]));
   const root = process.env.ROOT_DOMAIN;
-  const autoVercel = vercelConfigured();
-  const autoSupabase = supabaseAuthConfigured();
+  const autoVercel = ownBackend || vercelConfigured();
+  const autoSupabase = ownBackend || supabaseAuthConfigured();
   const allDomains = tenants.flatMap((t) => t.tenant_domains.map((d) => d.domain));
   const statuses = new Map<string, DomainStatus | null>(
     await Promise.all(allDomains.map(async (d) => [d, await vercelDomainStatus(d)] as const)),
@@ -43,6 +44,11 @@ export default async function TenantsAdmin({ searchParams }: PageProps<"/admin/e
         <h1 className="text-2xl font-bold">Empresas</h1>
         <p className="mt-1 text-sm text-slate-600">Cada empresa tiene su propio sitio, marca, cursos, alumnos y certificados.</p>
         {typeof sp.ok === "string" && <p className="mt-3 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Empresa creada.</p>}
+        {ownBackend && (
+          <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+            Después de agregar o quitar un dominio aquí, haz lo mismo en Cloudflare: Workers &amp; Pages → tecnosecurity-curso → Domains. El dominio debe estar en la misma cuenta de Cloudflare.
+          </p>
+        )}
         {(!autoVercel || !autoSupabase) && (
           <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
             <p className="font-semibold">Al agregar un dominio, falta hacer a mano:</p>
@@ -147,7 +153,7 @@ export default async function TenantsAdmin({ searchParams }: PageProps<"/admin/e
         <h2 className="font-bold">Nueva empresa</h2>
         <div><label className="label" htmlFor="name">Nombre</label><input className="input" id="name" name="name" required /></div>
         <div><label className="label" htmlFor="slug">Dirección interna</label><input className="input" id="slug" name="slug" required placeholder="acme" pattern="[a-z0-9-]+" /></div>
-        <div><label className="label" htmlFor="domain">Dominio (opcional)</label><input className="input" id="domain" name="domain" placeholder="acme-cursos.vercel.app" /></div>
+        <div><label className="label" htmlFor="domain">Dominio (opcional)</label><input className="input" id="domain" name="domain" placeholder="cursos.empresa.com" /></div>
         <div><label className="label" htmlFor="admin_email">Correo del administrador (opcional)</label><input className="input" id="admin_email" name="admin_email" type="email" /><p className="mt-1 text-xs text-slate-500">Si ya tiene cuenta, queda como administrador. Si no, agrégalo después desde &quot;Mi empresa&quot; en el sitio de la empresa.</p></div>
         <button className="btn w-full">Crear empresa</button>
       </form>

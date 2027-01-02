@@ -64,7 +64,7 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
         <input type="hidden" name="value" value={requireEmail ? "0" : "1"} />
         <span>
           Exigir verificar el correo de contacto con un código: <strong>{requireEmail ? "Sí" : "No"}</strong>
-          {!isEmailConfigured() && <span className="text-amber-700"> · Falta configurar el envío de correos (RESEND_API_KEY y EMAIL_FROM en Vercel).</span>}
+          {!isEmailConfigured() && <span className="text-amber-700"> · Falta configurar el envío de correos (RESEND_API_KEY y EMAIL_FROM en el servidor).</span>}
         </span>
         <button className="btn-light" disabled={!requireEmail && !isEmailConfigured()}>{requireEmail ? "Desactivar" : "Activar"}</button>
       </form>

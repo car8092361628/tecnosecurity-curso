@@ -55,7 +55,7 @@ function world({ columns, snapshot }) {
   db.exec("PRAGMA foreign_keys = ON; CREATE TABLE d1_migrations (id INTEGER)");
   const objects = new Map();
   const log = [];
-  const state = { reads: [], spoil: false };
+  const state = { reads: [], spoil: false, secrets: ["AUTH_SECRET"] };
   const reply = (body, status = 200) => new Response(body instanceof Uint8Array || typeof body === "string" ? body : JSON.stringify(body), { status });
   const fetch = async (url, { method = "GET", headers, body } = {}) => {
     const { host, pathname } = new URL(url);
@@ -75,6 +75,7 @@ function world({ columns, snapshot }) {
     assert.equal(host, "api.cloudflare.com");
     assert.equal(headers.Authorization, "Bearer nube");
     if (pathname.endsWith("/accounts")) return reply({ result: [{ id: "cuenta" }] });
+    if (pathname.endsWith("/workers/scripts/tecnosecurity-curso/secrets")) return reply({ result: state.secrets.map((name) => ({ name, type: "secret_text" })) });
     const [, key] = pathname.split("/objects/");
     if (key) {
       if (method === "PUT") objects.set(decodeURIComponent(key), { body: Buffer.from(body), type: headers["Content-Type"] });
@@ -161,6 +162,15 @@ test("se detiene si algo no quedó igual o si no sabe pasar una cuenta", async (
     await assert.rejects(other.run(), message);
     assert.equal(other.objects.size, 0);
   }
+});
+
+test("con el sitio definitivo ya publicado no copia nada, ni marcando la casilla", async () => {
+  const w = world(source());
+  await w.run();
+  w.state.secrets.push("CRON_SECRET");
+  const reads = w.state.reads.length;
+  await assert.rejects(w.run(true), /borraría sus datos/);
+  assert.equal(w.state.reads.length, reads);
 });
 
 test("el registro público no muestra datos", async () => {

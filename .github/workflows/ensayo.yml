@@ -34,10 +34,12 @@ jobs:
           npx cf workers secrets list --worker tecnosecurity-curso > "$RUNNER_TEMP/lista.json"
           # Firma las sesiones y cifra las apps autenticadoras: cambiarla obligaría a todos a activarlas otra vez.
           grep -q '"AUTH_SECRET"' "$RUNNER_TEMP/lista.json" || { echo "No se ve la clave AUTH_SECRET de la copia"; exit 1; }
+          # CRON_SECRET la crea "Publicar el sitio definitivo": con ella, este Worker ya es el sitio real y no una copia.
+          if grep -q '"CRON_SECRET"' "$RUNNER_TEMP/lista.json"; then echo "El sitio definitivo ya está publicado: el ensayo lo reemplazaría"; exit 1; fi
           node --experimental-strip-types --input-type=module -e '
             import { readFileSync } from "node:fs";
             import { loadedSecrets } from "./worker/claves.ts";
-            console.log(`CLAVES_ENSAYO=${loadedSecrets(readFileSync(process.argv[1], "utf8")).join(",")}`);
+            console.log(`CLAVES_CARGADAS=${loadedSecrets(readFileSync(process.argv[1], "utf8")).join(",")}`);
           ' "$RUNNER_TEMP/lista.json" | tee -a "$GITHUB_ENV"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

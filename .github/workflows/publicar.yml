@@ -1,0 +1,69 @@
+name: Publicar el sitio definitivo en Cloudflare
+
+# Se inicia a mano (pestaña Actions) y pide escribir PUBLICAR. Convierte la copia de prueba en el sitio real: enciende las
+# tareas diarias y usa todas las claves. No conecta el dominio: eso se hace en Cloudflare, y publicar otra vez no lo cambia.
+# Necesita el secreto CLOUDFLARE_API_TOKEN. Los registros son públicos: ningún paso debe mostrar datos ni claves.
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: Escribe PUBLICAR
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ensayo-cloudflare
+
+jobs:
+  publicar:
+    name: Publicar sitio definitivo
+    if: github.ref == 'refs/heads/main' && inputs.confirmar == 'PUBLICAR'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BASE: 7c2864be-3726-4281-b239-466a7c29f4fd
+      DATA_BACKEND: d1
+      NEXT_PUBLIC_SITE_URL: https://tecnocorpacademy.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Comprobar las claves cargadas en Cloudflare
+        # Solo los nombres: Cloudflare nunca devuelve los valores.
+        run: |
+          npx cf workers secrets list --worker tecnosecurity-curso > "$RUNNER_TEMP/lista.json"
+          node --experimental-strip-types --input-type=module -e '
+            import { appendFileSync, readFileSync } from "node:fs";
+            import { loadedSecrets, secretNames } from "./worker/claves.ts";
+            const list = readFileSync(process.argv[1], "utf8");
+            const extra = loadedSecrets(list).join(",");
+            // CRON_SECRET no hay que cargarla: si falta, se crea al publicar.
+            const missing = secretNames({ d1: true, rehearsal: false, extra }).filter((name) => name !== "CRON_SECRET" && !list.includes(`"${name}"`));
+            if (missing.length) { console.error(`Faltan claves en Cloudflare: ${missing.join(", ")}`); process.exit(1); }
+            appendFileSync(process.env.GITHUB_ENV, `CLAVES_CARGADAS=${extra}\n`);
+          ' "$RUNNER_TEMP/lista.json"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: npm run build:vinext
+      - name: Crear las tablas que falten
+        run: npx cf d1 migrations apply "$BASE" --dir d1/migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Publicar
+        # --force: guardar una clave en el panel cuenta como cambio hecho fuera de aquí y, sin esto, Cloudflare detiene la publicación.
+        run: |
+          claves=()
+          # La clave de las tareas diarias se crea una sola vez, al azar, y solo queda guardada en Cloudflare.
+          if ! grep -q '"CRON_SECRET"' "$RUNNER_TEMP/lista.json"; then
+            umask 077
+            printf '{"CRON_SECRET":"%s"}' "$(openssl rand -hex 32)" > "$RUNNER_TEMP/claves.json"
+            claves=(--secrets-file "$RUNNER_TEMP/claves.json")
+          fi
+          npx cf deploy --prebuilt --force "${claves[@]}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

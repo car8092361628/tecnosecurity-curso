@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 const SOURCE = "exrkjkyxlieqqnizvuyl";
 const DATABASE = "7c2864be-3726-4281-b239-466a7c29f4fd";
 const FILES = "tecnosecurity-archivos";
+const WORKER = "tecnosecurity-curso";
 /** Tablas que no vienen de una tabla `public`: se llenan aparte o empiezan vacías. */
 const ACCOUNT_TABLES = ["users", "stored_files", "sessions", "accounts", "verifications", "mfa_factors", "attempts"];
 /** Piezas internas de 0002, no datos: `contexto` tiene una fila fija que los permisos necesitan. */
@@ -157,6 +158,10 @@ export async function copy({ supabaseToken, cloudflareToken, replace, fetch, log
   const account = `${cloudflare}/${accounts[0].id}`;
   const d1 = async (what, sql) => (await json(what, `${account}/d1/database/${DATABASE}/query`, post(cloudflareToken, { sql }))).result;
   const select = async (sql) => (await d1("Leer D1", sql))[0].results;
+
+  // CRON_SECRET la crea la publicación del sitio definitivo: desde entonces D1 tiene los datos buenos.
+  const secrets = (await json("Leer los nombres de las claves", `${account}/workers/scripts/${WORKER}/secrets`, { headers: { Authorization: `Bearer ${cloudflareToken}` } })).result;
+  if (secrets.some((s) => s.name === "CRON_SECRET")) throw new Error("El sitio definitivo ya está en Cloudflare: copiar de Supabase borraría sus datos");
 
   const d1Columns = {};
   for (const c of await select(

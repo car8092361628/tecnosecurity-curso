@@ -24,6 +24,19 @@ export function cronRequest(cron: string, siteUrl: string | undefined, secret: s
   return new Request(new URL(path, siteUrl || "https://tecnocorpacademy.com"), { headers: { authorization: `Bearer ${secret}` } });
 }
 
+/** Con "www." se pasa a la dirección principal. En Vercel lo hace su panel. */
+export function mainAddress(request: Request, siteUrl: string | undefined): Response | null {
+  const url = new URL(request.url);
+  const main = siteUrl && new URL(siteUrl).hostname;
+  if (!main || url.hostname !== `www.${main}`) return null;
+  // Solo cambia el dominio: armar la dirección con la ruta dejaría pasar "//otro-sitio.com".
+  url.hostname = main;
+  return Response.redirect(url.href, 308);
+}
+
+/** La dirección de pruebas (workers.dev) sigue abierta aunque el sitio ya tenga su dominio. */
+export const isTestAddress = (request: Request) => new URL(request.url).hostname.endsWith(".workers.dev");
+
 /** La copia de ensayo no debe aparecer en Google junto al sitio verdadero. */
 export function hideFromSearch(res: Response): Response {
   const copy = new Response(res.body, res);
