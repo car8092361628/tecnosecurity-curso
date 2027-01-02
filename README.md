@@ -83,6 +83,8 @@ Para devolver un curso usa **Admin → Ventas → Devolver** (solo el administra
 
 Un reembolso total quita la inscripción; uno parcial la conserva y recalcula la comisión del instructor. El certificado ya emitido no se anula solo: hazlo en **Admin → Certificados** si corresponde.
 
+**Ventas** y **Cupones** son solo del administrador general (el dinero llega a su cuenta). El administrador de una empresa gestiona su marca, cursos, personas, informes y certificados. Para ver las ventas de una empresa: **Todas las empresas → Entrar a su sitio → Ventas**.
+
 De cada venta, el instructor recibe el porcentaje que fijes en **Admin → Ventas** (70% por defecto) y el resto queda para la plataforma. Los cursos sin instructor dejan el 100% a la plataforma. Tú pagas a cada instructor por PayPal a su correo y registras el pago en esa misma página; el instructor ve sus ventas y su saldo en **Instructor → Mis ventas**.
 
 ### Pago por transferencia (WhatsApp)

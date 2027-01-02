@@ -2,14 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/auth";
+import { requireSuperAdmin } from "@/lib/auth";
 import { normalizeCouponCode } from "@/lib/coupons";
 
 const back = (msg: string): never => redirect(`/admin/cupones?msg=${encodeURIComponent(msg)}`);
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
 export async function createCoupon(formData: FormData) {
-  const { supabase, tenant } = await requireAdmin();
+  const { supabase, tenant } = await requireSuperAdmin("/admin/cupones");
   const code = normalizeCouponCode(formData.get("code"));
   if (!/^[A-Z0-9_-]{3,30}$/.test(code)) back("El código debe tener de 3 a 30 letras, números, guiones o guiones bajos.");
   const type = str(formData, "type");
@@ -42,13 +42,13 @@ export async function createCoupon(formData: FormData) {
 }
 
 export async function setCouponActive(formData: FormData) {
-  const { supabase, tenant } = await requireAdmin();
+  const { supabase, tenant } = await requireSuperAdmin("/admin/cupones");
   await supabase.from("coupons").update({ active: str(formData, "active") === "1" }).eq("id", str(formData, "id")).eq("tenant_id", tenant.id);
   revalidatePath("/admin/cupones");
 }
 
 export async function deleteCoupon(formData: FormData) {
-  const { supabase, tenant } = await requireAdmin();
+  const { supabase, tenant } = await requireSuperAdmin("/admin/cupones");
   await supabase.from("coupons").delete().eq("id", str(formData, "id")).eq("tenant_id", tenant.id);
   revalidatePath("/admin/cupones");
   back("Cupón borrado.");

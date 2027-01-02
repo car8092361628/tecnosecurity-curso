@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth";
+import { requireSuperAdmin } from "@/lib/auth";
 import { formatMoney, isPayPalConfigured } from "@/lib/paypal";
 import { TRANSFER, transferWhatsapp } from "@/lib/transfers";
 import { memberName, tenantMembers } from "@/lib/tenant-admin";
@@ -11,7 +11,7 @@ type Balance = { instructor_id: string; display_name: string; payout_email: stri
 
 export default async function AdminSales({ searchParams }: PageProps<"/admin/ventas">) {
   const sp = await searchParams;
-  const { supabase, tenant, profile } = await requireAdmin();
+  const { supabase, tenant } = await requireSuperAdmin("/admin/ventas");
   const [{ data: settings }, { data: payments }, { data: balances }, { data: payouts }, { data: transfers }, whatsapp] = await Promise.all([
     supabase.rpc("tenant_private", { p_tenant: tenant.id }).maybeSingle<{ instructor_share: number }>(),
     supabase
@@ -31,7 +31,7 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
   // Los cursos comprados juntos en el carrito comparten la orden.
   const perOrder = new Map<string, number>();
   for (const p of payments ?? []) perOrder.set(p.provider_order_id, (perOrder.get(p.provider_order_id) ?? 0) + 1);
-  const canRefund = Boolean(profile?.is_super_admin) && isPayPalConfigured();
+  const canRefund = isPayPalConfigured();
   const total = completed.reduce((s, p) => s + p.amount_cents - p.refunded_cents, 0);
   const platform = completed.reduce((s, p) => s + p.platform_cents, 0);
   const list = ((balances ?? []) as Balance[]).filter((b) => Number(b.earned_cents) > 0 || Number(b.paid_cents) > 0);

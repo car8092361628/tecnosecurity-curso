@@ -22,10 +22,15 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         <Link href="/admin/alumnos" className="hover:text-brand-700">Alumnos</Link>
         <Link href="/admin/reportes" className="hover:text-brand-700">Informes</Link>
         <Link href="/admin/categorias" className="hover:text-brand-700">Categorías</Link>
-        <Link href="/admin/ventas" className="hover:text-brand-700">
-          Ventas{(transfers ?? 0) > 0 && <span className="ml-1 rounded-full bg-amber-500 px-2 py-0.5 text-xs text-white">{transfers}</span>}
-        </Link>
-        <Link href="/admin/cupones" className="hover:text-brand-700">Cupones</Link>
+        {/* El dinero llega a la cuenta de la plataforma: ventas y cupones son solo del dueño. */}
+        {profile?.is_super_admin && (
+          <>
+            <Link href="/admin/ventas" className="hover:text-brand-700">
+              Ventas{(transfers ?? 0) > 0 && <span className="ml-1 rounded-full bg-amber-500 px-2 py-0.5 text-xs text-white">{transfers}</span>}
+            </Link>
+            <Link href="/admin/cupones" className="hover:text-brand-700">Cupones</Link>
+          </>
+        )}
         <Link href="/admin/certificados" className="hover:text-brand-700">Certificados</Link>
         <Link href="/admin/empresa" className="hover:text-brand-700">Mi empresa</Link>
         {profile?.is_super_admin && (

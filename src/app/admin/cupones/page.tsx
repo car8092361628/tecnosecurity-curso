@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth";
+import { requireSuperAdmin } from "@/lib/auth";
 import { COUPON_FIELDS, discountLabel, type Coupon } from "@/lib/coupons";
 import { createCoupon, deleteCoupon, setCouponActive } from "./actions";
 
@@ -15,7 +15,7 @@ function status(c: Row) {
 
 export default async function CouponsPage({ searchParams }: PageProps<"/admin/cupones">) {
   const { msg } = await searchParams;
-  const { supabase, tenant } = await requireAdmin();
+  const { supabase, tenant } = await requireSuperAdmin("/admin/cupones");
   const [{ data, error }, { data: courses }] = await Promise.all([
     supabase.from("coupons").select(`${COUPON_FIELDS}, note, created_at`).eq("tenant_id", tenant.id).order("created_at", { ascending: false }),
     supabase.from("courses").select("id, title, price_cents").eq("tenant_id", tenant.id).gt("price_cents", 0).order("title"),

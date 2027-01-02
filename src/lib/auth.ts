@@ -63,10 +63,10 @@ export async function requireAdmin() {
 }
 
 /** Superadministrador de toda la plataforma (el dueño de la plataforma). */
-export async function requireSuperAdmin() {
-  const ctx = await requireUser("/admin/empresas");
+export async function requireSuperAdmin(next = "/admin/empresas") {
+  const ctx = await requireUser(next);
   if (!ctx.profile?.is_super_admin) redirect("/");
-  await requireStrongAuth(ctx.supabase, "/admin/empresas");
+  await requireStrongAuth(ctx.supabase, next);
   return ctx;
 }
 
