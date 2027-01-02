@@ -1,0 +1,37 @@
+name: Copiar datos al ensayo de Cloudflare
+
+# Se inicia a mano (pestaña Actions). Lee Supabase, sin cambiar nada allí, y llena la copia de prueba de Cloudflare.
+# Necesita los secretos CLOUDFLARE_API_TOKEN y SUPABASE_ACCESS_TOKEN. Este último se crea solo para el proyecto
+# "tecnosecurity", con el permiso "Read-only" y vencimiento corto, y se borra al terminar.
+# Los registros son públicos: el script no muestra datos.
+on:
+  workflow_dispatch:
+    inputs:
+      reemplazar:
+        description: Borrar lo que ya tenga la copia y copiar de nuevo
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ensayo-cloudflare
+
+jobs:
+  copiar:
+    name: Copiar datos
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Sin npm ci: ningún paquete de terceros se ejecuta junto a estas claves.
+      - run: node d1/traer-datos.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REEMPLAZAR: ${{ inputs.reemplazar }}
