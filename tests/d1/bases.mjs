@@ -7,6 +7,15 @@ import { DATA } from "./datos.mjs";
 const host = process.env.PGHOST ?? "localhost";
 if (!["localhost", "127.0.0.1"].includes(host) && !host.startsWith("/")) throw new Error("Esta prueba solo se ejecuta contra un Postgres local");
 
+// Las pruebas guardan primero en Postgres y después en D1. Si en medio cambia el día (UTC), las fechas de "hoy" salen distintas
+// sin que nada falle: cerca de la medianoche se espera a que empiece el día nuevo.
+const DAY = 86_400_000;
+export const waitForNewDay = (now, margin = 5 * 60_000) => {
+  const left = DAY - (now % DAY);
+  return left <= margin ? left + 1000 : 0;
+};
+await new Promise((done) => setTimeout(done, waitForNewDay(Date.now())));
+
 export const quote = (value) => `'${JSON.stringify(value).replaceAll("'", "''")}'`;
 /** Ejecuta un SQL que termina en una consulta con una sola celda JSON. */
 export function postgres(sql) {
