@@ -87,6 +87,10 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
                         <form action={refundSale} className="mt-1 space-y-1">
                           <input type="hidden" name="id" value={p.id} />
                           <p>Se devolverán {formatMoney(p.amount_cents - p.refunded_cents)} al alumno y perderá el acceso a este curso. No se puede deshacer.</p>
+                          <label className="block font-semibold text-slate-700">
+                            Código de tu app autenticadora
+                            <input className="input mt-1 w-28 font-mono" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} required placeholder="000000" />
+                          </label>
                           <button className="rounded border border-red-300 px-2 py-1 font-semibold text-red-700 hover:bg-red-50">Sí, devolver el dinero</button>
                         </form>
                       </details>

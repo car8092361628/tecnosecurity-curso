@@ -25,3 +25,20 @@ export async function verifiedTotp(supabase: SupabaseClient) {
 
 /** Normaliza el código que escribe la persona: solo dígitos. */
 export const cleanCode = (value: FormDataEntryValue | null) => String(value ?? "").replace(/\D/g, "").slice(0, 10);
+
+/**
+ * Autorización para una acción delicada: comprueba un código recién generado por la app de la persona, aunque ya lo
+ * haya escrito al entrar. Devuelve qué falta o null si quedó autorizada.
+ */
+export async function authorizeWithCode(supabase: SupabaseClient, value: FormDataEntryValue | null): Promise<string | null> {
+  const code = cleanCode(value);
+  if (code.length !== 6) return "Escribe los 6 dígitos que muestra tu app autenticadora.";
+  const factors = await verifiedTotp(supabase);
+  if (!factors.length) return "Primero activa tu app autenticadora en Mi cuenta > Seguridad.";
+  for (const { id } of factors) {
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: id, code });
+    if (!error) return null;
+    if (error.status === 429) return "Demasiados intentos. Espera unos minutos y vuelve a probar.";
+  }
+  return "El código no es correcto o ya se usó. Espera a que la app muestre uno nuevo.";
+}
