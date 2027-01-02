@@ -130,7 +130,6 @@ export const GUIDE: Record<GuideRole, GuideTrack> = {
         steps: [
           { id: "informes", title: "Siga el avance", body: "En Informes ve el avance de cada persona y puede descargarlo en Excel (CSV).", href: "/admin/reportes", link: "Informes" },
           { id: "certificados", title: "Emita certificados", body: "Los certificados salen solos al aprobar el examen. También puede emitirlos a mano en Certificados.", href: "/admin/certificados", link: "Certificados" },
-          { id: "ventas", title: "Venda y use cupones", body: "Si vende cursos, en Ventas ve los cobros y en Cupones crea descuentos.", href: "/admin/cupones", link: "Cupones" },
         ],
       },
     ],

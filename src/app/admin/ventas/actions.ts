@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdmin, requireSuperAdmin } from "@/lib/auth";
+import { requireSuperAdmin } from "@/lib/auth";
 import { authorizeWithCode } from "@/lib/mfa";
 import { isPayPalConfigured, refundCapture, syncOrder } from "@/lib/paypal";
 import { createAdminClient, isAdminClientConfigured } from "@/lib/supabase/admin";
@@ -11,7 +11,7 @@ import { normalizeWhatsapp } from "@/lib/whatsapp";
 const back = (msg: string, ok = false) => redirect(`/admin/ventas?${ok ? "ok" : "error"}=${encodeURIComponent(msg)}`);
 
 export async function setInstructorShare(formData: FormData) {
-  const { supabase, tenant } = await requireAdmin();
+  const { supabase, tenant } = await requireSuperAdmin("/admin/ventas");
   const share = Number.parseInt(String(formData.get("instructor_share") ?? ""), 10);
   if (!(share >= 0 && share <= 100)) back("El porcentaje debe estar entre 0 y 100.");
   const { error } = await supabase.from("tenants").update({ instructor_share: share }).eq("id", tenant.id);
@@ -21,7 +21,7 @@ export async function setInstructorShare(formData: FormData) {
 }
 
 export async function recordPayout(formData: FormData) {
-  const { supabase, tenant } = await requireAdmin();
+  const { supabase, tenant } = await requireSuperAdmin("/admin/ventas");
   const instructorId = String(formData.get("instructor_id") ?? "");
   const cents = Math.round((Number.parseFloat(String(formData.get("amount") ?? "").replace(",", ".")) || 0) * 100);
   const note = String(formData.get("note") ?? "").trim().slice(0, 500);
@@ -33,14 +33,14 @@ export async function recordPayout(formData: FormData) {
 }
 
 export async function deletePayout(formData: FormData) {
-  const { supabase, tenant } = await requireAdmin();
+  const { supabase, tenant } = await requireSuperAdmin("/admin/ventas");
   await supabase.from("payouts").delete().eq("id", String(formData.get("id") ?? "")).eq("tenant_id", tenant.id);
   revalidatePath("/admin/ventas");
   back("Registro borrado.", true);
 }
 
 export async function setWhatsapp(formData: FormData) {
-  const { supabase, tenant } = await requireAdmin();
+  const { supabase, tenant } = await requireSuperAdmin("/admin/ventas");
   const number = normalizeWhatsapp(formData.get("whatsapp"));
   if (number === null) return back("Ese número no es válido. Escríbelo con el código de país, por ejemplo +1 809 555 0100.");
   const { error } = await supabase.from("tenants").update({ whatsapp: number || null }).eq("id", tenant.id);
@@ -59,7 +59,7 @@ const TRANSFER_RESULT: Record<string, [message: string, ok: boolean]> = {
 };
 
 async function transferAction(fn: "confirm_transfer" | "void_transfer", formData: FormData) {
-  const { tenant, user } = await requireAdmin();
+  const { tenant, user } = await requireSuperAdmin("/admin/ventas");
   if (!isAdminClientConfigured()) back("Falta la clave de Supabase en el servidor.");
   const { data, error } = await createAdminClient().rpc(fn, {
     p_order: String(formData.get("order") ?? ""),
@@ -90,7 +90,7 @@ export async function voidTransfer(formData: FormData) {
  * y cada devolución se autoriza con un código nuevo de su app autenticadora.
  */
 export async function refundSale(formData: FormData) {
-  const { supabase, tenant } = await requireSuperAdmin();
+  const { supabase, tenant } = await requireSuperAdmin("/admin/ventas");
   if (!isPayPalConfigured()) back("Los pagos todavía no están configurados.");
   const missing = await authorizeWithCode(supabase, formData.get("code"));
   if (missing) return back(`No se devolvió nada. ${missing}`);

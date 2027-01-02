@@ -8,7 +8,7 @@ type Member = { user_id: string; email: string; first_name: string | null; last_
 
 const ROLE_LABEL: Record<Member["role"], string> = { admin: "Administrador", instructor: "Instructor", student: "Alumno" };
 const ROLE_HELP: Record<Member["role"], string> = {
-  admin: "Gestiona todo: marca, cursos, personas, roles, informes y certificados.",
+  admin: "Gestiona la empresa: marca, cursos, personas, roles, informes y certificados. No ve las ventas ni los cupones.",
   instructor: "Crea y edita sus cursos de la empresa (tú los apruebas antes de publicarlos). No gestiona personas.",
   student: "Toma los cursos en los que está inscrito.",
 };
