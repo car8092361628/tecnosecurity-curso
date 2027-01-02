@@ -57,6 +57,49 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
         <div className="card border-amber-300"><p className="text-sm text-slate-500">Debes a instructores</p><p className="mt-1 text-2xl font-bold text-amber-700">{formatMoney(owed)}</p></div>
       </div>
 
+      <section>
+        <h2 className="text-xl font-bold">Últimas ventas</h2>
+        <p className="mt-1 text-sm text-slate-500">Cada curso es una venta. Si se compraron varios juntos, comparten la orden de PayPal.{canRefund && " Para devolver el dinero de un curso, hazlo aquí con «Devolver»: así se quita solo ese curso."}</p>
+        <div className="card mt-3 max-h-[28rem] overflow-auto p-0">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-left text-slate-500"><tr><th className="p-3">Fecha</th><th className="p-3">Curso</th><th className="p-3">Estado</th><th className="p-3 text-right">Precio</th><th className="p-3 text-right">Instructor</th><th className="p-3 text-right">Plataforma</th><th className="p-3">Orden o código</th></tr></thead>
+            <tbody>
+              {(payments ?? []).map((p) => (
+                <tr key={p.id} className="border-t border-slate-100">
+                  <td className="p-3">{new Date(p.completed_at ?? p.created_at).toLocaleDateString("es")}</td>
+                  <td className="p-3">{p.course_title}</td>
+                  <td className="p-3">{{ completed: "Pagado", refunded: "Reembolsado", failed: "Rechazado" }[p.status as string] ?? p.status}{p.status === "completed" && p.refunded_cents > 0 && ` (devuelto ${formatMoney(p.refunded_cents)})`}</td>
+                  <td className="p-3 text-right">{formatMoney(p.amount_cents)}</td>
+                  <td className="p-3 text-right">{formatMoney(p.instructor_cents)}</td>
+                  <td className="p-3 text-right">{formatMoney(p.platform_cents)}</td>
+                  <td className="p-3 text-xs text-slate-500">
+                    <span className="font-mono">{p.provider_order_id}</span>
+                    {(perOrder.get(p.provider_order_id) ?? 0) > 1 && <span className="block">Carrito de {perOrder.get(p.provider_order_id)} cursos</span>}
+                    {p.provider === TRANSFER && p.status === "completed" && (
+                      <details className="font-sans">
+                        <summary className="cursor-pointer text-red-600">Anular</summary>
+                        <form action={voidTransfer} className="mt-1"><input type="hidden" name="order" value={p.provider_order_id} /><button className="text-red-600 underline">Sí, anular y quitarle el curso</button></form>
+                      </details>
+                    )}
+                    {canRefund && p.provider === "paypal" && p.status === "completed" && p.amount_cents > p.refunded_cents && (
+                      <details className="mt-1">
+                        <summary className="cursor-pointer text-red-600 hover:underline">Devolver</summary>
+                        <form action={refundSale} className="mt-1 space-y-1">
+                          <input type="hidden" name="id" value={p.id} />
+                          <p>Se devolverán {formatMoney(p.amount_cents - p.refunded_cents)} al alumno y perderá el acceso a este curso. No se puede deshacer.</p>
+                          <button className="rounded border border-red-300 px-2 py-1 font-semibold text-red-700 hover:bg-red-50">Sí, devolver el dinero</button>
+                        </form>
+                      </details>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {(payments ?? []).length === 0 && <tr><td colSpan={7} className="p-4 text-slate-500">Todavía no hay ventas.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section id="transferencias">
         <h2 className="text-xl font-bold">Transferencias por confirmar</h2>
         <p className="mt-1 text-sm text-slate-500">
@@ -125,49 +168,6 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
             );
           })}
           {list.length === 0 && <p className="text-sm text-slate-500">Todavía no hay ventas de instructores.</p>}
-        </div>
-      </section>
-
-      <section>
-        <h2 className="text-xl font-bold">Últimas ventas</h2>
-        <p className="mt-1 text-sm text-slate-500">Cada curso es una venta. Si se compraron varios juntos, comparten la orden de PayPal.{canRefund && " Para devolver el dinero de un curso, hazlo aquí con «Devolver»: así se quita solo ese curso."}</p>
-        <div className="card mt-3 overflow-x-auto p-0">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-slate-500"><tr><th className="p-3">Fecha</th><th className="p-3">Curso</th><th className="p-3">Estado</th><th className="p-3 text-right">Precio</th><th className="p-3 text-right">Instructor</th><th className="p-3 text-right">Plataforma</th><th className="p-3">Orden o código</th></tr></thead>
-            <tbody>
-              {(payments ?? []).map((p) => (
-                <tr key={p.id} className="border-t border-slate-100">
-                  <td className="p-3">{new Date(p.completed_at ?? p.created_at).toLocaleDateString("es")}</td>
-                  <td className="p-3">{p.course_title}</td>
-                  <td className="p-3">{{ completed: "Pagado", refunded: "Reembolsado", failed: "Rechazado" }[p.status as string] ?? p.status}{p.status === "completed" && p.refunded_cents > 0 && ` (devuelto ${formatMoney(p.refunded_cents)})`}</td>
-                  <td className="p-3 text-right">{formatMoney(p.amount_cents)}</td>
-                  <td className="p-3 text-right">{formatMoney(p.instructor_cents)}</td>
-                  <td className="p-3 text-right">{formatMoney(p.platform_cents)}</td>
-                  <td className="p-3 text-xs text-slate-500">
-                    <span className="font-mono">{p.provider_order_id}</span>
-                    {(perOrder.get(p.provider_order_id) ?? 0) > 1 && <span className="block">Carrito de {perOrder.get(p.provider_order_id)} cursos</span>}
-                    {p.provider === TRANSFER && p.status === "completed" && (
-                      <details className="font-sans">
-                        <summary className="cursor-pointer text-red-600">Anular</summary>
-                        <form action={voidTransfer} className="mt-1"><input type="hidden" name="order" value={p.provider_order_id} /><button className="text-red-600 underline">Sí, anular y quitarle el curso</button></form>
-                      </details>
-                    )}
-                    {canRefund && p.provider === "paypal" && p.status === "completed" && p.amount_cents > p.refunded_cents && (
-                      <details className="mt-1">
-                        <summary className="cursor-pointer text-red-600 hover:underline">Devolver</summary>
-                        <form action={refundSale} className="mt-1 space-y-1">
-                          <input type="hidden" name="id" value={p.id} />
-                          <p>Se devolverán {formatMoney(p.amount_cents - p.refunded_cents)} al alumno y perderá el acceso a este curso. No se puede deshacer.</p>
-                          <button className="rounded border border-red-300 px-2 py-1 font-semibold text-red-700 hover:bg-red-50">Sí, devolver el dinero</button>
-                        </form>
-                      </details>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {(payments ?? []).length === 0 && <tr><td colSpan={7} className="p-4 text-slate-500">Todavía no hay ventas.</td></tr>}
-            </tbody>
-          </table>
         </div>
       </section>
 
