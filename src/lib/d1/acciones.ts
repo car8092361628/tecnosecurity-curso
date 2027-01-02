@@ -1,13 +1,13 @@
 // Las funciones de la base que escriben, con los mismos nombres, argumentos, respuestas y avisos que en supabase/*.sql.
-// tests/d1/acciones.mjs compara lo que responden y lo que dejan guardado con Postgres. Faltan, por depender de otras fases:
-// apply_invitations y el alta de cuentas (cuentas) y forget_documents (almacén de archivos).
+// tests/d1/acciones.mjs compara lo que responden y lo que dejan guardado con Postgres. Lo que pasa al
+// crear una cuenta (apply_invitations y el alta) está en src/lib/cuentas.
 import { DatabaseError, type Database } from "./consultas.ts";
 import { SERVER } from "./escritura.ts";
 import { startExamAttempt, submitExamAttempt } from "./examenes.ts";
 import { completeOrder, confirmTransfer, redeemCoupon, refundOrder, voidTransfer } from "./pagos.ts";
 import type { Actor } from "./permisos.ts";
 import { acceptInvitation, createTenant, importMembers, joinTenant, setMemberRole } from "./personas.ts";
-import { logError, purgeOld, submitReport, submitSalesLead, trackView } from "./registros.ts";
+import { forgetDocuments, logError, purgeOld, submitReport, submitSalesLead, trackView } from "./registros.ts";
 import {
   applicationProblems, confirmRevalidation, enforceRevalidation, reviewApplication, storeContactCode, submitApplication, verifyContactCode,
 } from "./solicitudes.ts";
@@ -45,6 +45,7 @@ export const ACTIONS = {
   log_error: { access: "anyone", run: logError },
   submit_sales_lead: { access: "anyone", run: submitSalesLead },
   submit_report: { access: "signed-in", run: submitReport },
+  forget_documents: { access: "server", run: forgetDocuments },
   admin_purge_old: { access: "signed-in", run: purgeOld },
 } as const;
 

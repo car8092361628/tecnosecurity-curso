@@ -97,3 +97,13 @@ export async function purgeOld(tx: Transaction): Promise<{ views: number; errors
   ], tx.writer));
   return { views: views.n, errors: errors.n };
 }
+
+/** Borra el registro de documentos de solicitudes cuyo archivo ya no está guardado. Devuelve cuántos eran. */
+export async function forgetDocuments(tx: Transaction, { p_paths }: { p_paths: string[] }): Promise<number> {
+  const gone = (list: string) => `path IN (SELECT value FROM json_each(${list}))
+    AND NOT EXISTS (SELECT 1 FROM stored_files o WHERE o.bucket = 'application-files' AND o.path = application_files.path)`;
+  const paths = JSON.stringify(p_paths);
+  const [found] = await tx.read<{ n: number }>({ n: "count(*)" }, `application_files WHERE ${gone("?3")}`, paths);
+  tx.write(bulkBatch([{ sql: `DELETE FROM application_files WHERE ${gone("?1")}`, params: [paths] }], tx.writer));
+  return found.n;
+}

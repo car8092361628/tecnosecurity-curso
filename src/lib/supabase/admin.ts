@@ -1,9 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
-import { withD1 } from "@/lib/d1/conexion";
+import { d1Binding, ownClient } from "@/lib/d1/conexion";
 import { SERVER } from "@/lib/d1/escritura";
 
 export function isAdminClientConfigured() {
-  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+  return Boolean(d1Binding()) || Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
 /**
@@ -12,8 +12,8 @@ export function isAdminClientConfigured() {
  */
 export function createAdminClient() {
   if (typeof window !== "undefined") throw new Error("createAdminClient solo se usa en el servidor");
-  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  if (d1Binding()) return ownClient(async () => SERVER);
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  return withD1(supabase, async () => SERVER);
 }

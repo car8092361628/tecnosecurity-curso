@@ -710,3 +710,16 @@ CREATE TABLE lesson_answers (
 ) STRICT;
 CREATE INDEX lesson_answers_question_idx ON lesson_answers (question_id, created_at);
 CREATE INDEX lesson_answers_user_idx ON lesson_answers (user_id);
+
+-- Registro de los archivos guardados en R2 con la clave `<bucket>/<path>`: sustituye a storage.objects de Supabase.
+-- Quién puede verlos, subirlos y borrarlos está en src/lib/d1/archivos.ts.
+CREATE TABLE stored_files (
+  bucket TEXT NOT NULL CHECK (bucket IN ('course-files', 'submissions', 'application-files', 'academic-files', 'tenant-logos')),
+  path TEXT NOT NULL CHECK (length(path) BETWEEN 3 AND 400),
+  size INTEGER NOT NULL DEFAULT 0 CHECK (size >= 0),
+  type TEXT NOT NULL DEFAULT '',
+  owner_id TEXT REFERENCES users (id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) CHECK (created_at IS strftime('%Y-%m-%dT%H:%M:%fZ', created_at)),
+  PRIMARY KEY (bucket, path)
+) STRICT;
+CREATE INDEX stored_files_owner_idx ON stored_files (owner_id);
