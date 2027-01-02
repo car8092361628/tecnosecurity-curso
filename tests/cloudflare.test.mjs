@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { secretNames } from "../worker/claves.ts";
+import { loadedSecrets, secretNames } from "../worker/claves.ts";
 import { CRON_PATHS, cleanRequest, cronRequest, hideFromSearch } from "../worker/request.ts";
 
 test("en Cloudflare, el visitante no puede hacerse pasar por otra dirección", async () => {
@@ -58,4 +58,17 @@ test("la copia de ensayo pide no aparecer en buscadores y conserva la respuesta"
   const r = hideFromSearch(sent);
   assert.equal(r.headers.get("x-robots-tag"), "noindex, nofollow");
   assert.deepEqual([r.status, r.headers.getSetCookie(), await r.text()], [404, ["a=1", "b=2"], "hola"]);
+});
+
+test("la publicación detecta las claves cargadas en la copia, sin la de las sesiones", () => {
+  const list = JSON.stringify([{ name: "AUTH_SECRET" }, { name: "RESEND_API_KEY" }, { name: "OTRA" }, { name: "PAYPAL_CLIENT_ID" }], null, 2);
+  assert.deepEqual(loadedSecrets(list), ["PAYPAL_CLIENT_ID", "RESEND_API_KEY"]);
+  assert.deepEqual(loadedSecrets("[]"), []);
+  assert.deepEqual(secretNames({ d1: true, rehearsal: true, extra: loadedSecrets(list).join() }), ["AUTH_SECRET", "PAYPAL_CLIENT_ID", "RESEND_API_KEY"]);
+});
+
+test("PayPal no depende de Supabase y el ensayo nunca cobra de verdad", () => {
+  const source = readFileSync(new URL("../src/lib/paypal.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /process\.env\.(SUPABASE|NEXT_PUBLIC)/);
+  assert.match(source, /PAYPAL_ENV === "live" && process\.env\.ENSAYO !== "1"/);
 });

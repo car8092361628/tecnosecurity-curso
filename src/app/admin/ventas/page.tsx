@@ -1,5 +1,5 @@
 import { requireAdmin } from "@/lib/auth";
-import { formatPrice, isPayPalConfigured } from "@/lib/paypal";
+import { formatMoney, isPayPalConfigured } from "@/lib/paypal";
 import { TRANSFER, transferWhatsapp } from "@/lib/transfers";
 import { memberName, tenantMembers } from "@/lib/tenant-admin";
 import { LocalTime } from "@/components/local-time";
@@ -44,7 +44,7 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
         <h1 className="text-2xl font-bold">Ventas</h1>
         {!isPayPalConfigured() && (
           <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-            Los pagos todavía no están activos. Falta configurar las claves de PayPal y de Supabase en Vercel (mira el README, sección «Cobros»).
+            Los pagos todavía no están activos. Falta configurar las claves de PayPal (mira el README, sección «Cobros»).
           </p>
         )}
         {typeof sp.ok === "string" && <p className="mt-3 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">{sp.ok}</p>}
@@ -52,9 +52,9 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="card"><p className="text-sm text-slate-500">Vendido</p><p className="mt-1 text-2xl font-bold">{formatPrice(total)}</p><p className="text-xs text-slate-500">{completed.length} ventas</p></div>
-        <div className="card"><p className="text-sm text-slate-500">Para la plataforma</p><p className="mt-1 text-2xl font-bold">{formatPrice(platform)}</p><p className="text-xs text-slate-500">Antes de la comisión de PayPal</p></div>
-        <div className="card border-amber-300"><p className="text-sm text-slate-500">Debes a instructores</p><p className="mt-1 text-2xl font-bold text-amber-700">{formatPrice(owed)}</p></div>
+        <div className="card"><p className="text-sm text-slate-500">Vendido</p><p className="mt-1 text-2xl font-bold">{formatMoney(total)}</p><p className="text-xs text-slate-500">{completed.length} ventas</p></div>
+        <div className="card"><p className="text-sm text-slate-500">Para la plataforma</p><p className="mt-1 text-2xl font-bold">{formatMoney(platform)}</p><p className="text-xs text-slate-500">Antes de la comisión de PayPal</p></div>
+        <div className="card border-amber-300"><p className="text-sm text-slate-500">Debes a instructores</p><p className="mt-1 text-2xl font-bold text-amber-700">{formatMoney(owed)}</p></div>
       </div>
 
       <section id="transferencias">
@@ -77,7 +77,7 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
               <div key={p.id} className="card flex flex-wrap items-end gap-4">
                 <div className="min-w-60 flex-1">
                   <p className="font-mono text-sm font-bold">{p.provider_order_id}</p>
-                  <p>{p.course_title} · <strong>{formatPrice(p.amount_cents, p.currency)}</strong></p>
+                  <p>{p.course_title} · <strong>{formatMoney(p.amount_cents, p.currency)}</strong></p>
                   <p className="text-sm text-slate-500">{who ? `${memberName(who)} · ${who.email}` : "Alumno"} · <LocalTime value={p.created_at} /></p>
                 </div>
                 <form action={confirmTransfer} className="flex flex-wrap items-end gap-2">
@@ -113,7 +113,7 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
                 <div className="min-w-48 flex-1">
                   <p className="font-bold">{b.display_name}</p>
                   <p className="text-sm text-slate-500">{b.payout_email ?? "Sin correo de PayPal"} · {b.sales} ventas</p>
-                  <p className="text-sm">Ganado {formatPrice(Number(b.earned_cents))} · Pagado {formatPrice(Number(b.paid_cents))} · <strong>Por pagar {formatPrice(due)}</strong></p>
+                  <p className="text-sm">Ganado {formatMoney(Number(b.earned_cents))} · Pagado {formatMoney(Number(b.paid_cents))} · <strong>Por pagar {formatMoney(due)}</strong></p>
                 </div>
                 <form action={recordPayout} className="flex flex-wrap items-end gap-2">
                   <input type="hidden" name="instructor_id" value={b.instructor_id} />
@@ -139,10 +139,10 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
                 <tr key={p.id} className="border-t border-slate-100">
                   <td className="p-3">{new Date(p.completed_at ?? p.created_at).toLocaleDateString("es")}</td>
                   <td className="p-3">{p.course_title}</td>
-                  <td className="p-3">{{ completed: "Pagado", refunded: "Reembolsado", failed: "Rechazado" }[p.status as string] ?? p.status}{p.status === "completed" && p.refunded_cents > 0 && ` (devuelto ${formatPrice(p.refunded_cents)})`}</td>
-                  <td className="p-3 text-right">{formatPrice(p.amount_cents)}</td>
-                  <td className="p-3 text-right">{formatPrice(p.instructor_cents)}</td>
-                  <td className="p-3 text-right">{formatPrice(p.platform_cents)}</td>
+                  <td className="p-3">{{ completed: "Pagado", refunded: "Reembolsado", failed: "Rechazado" }[p.status as string] ?? p.status}{p.status === "completed" && p.refunded_cents > 0 && ` (devuelto ${formatMoney(p.refunded_cents)})`}</td>
+                  <td className="p-3 text-right">{formatMoney(p.amount_cents)}</td>
+                  <td className="p-3 text-right">{formatMoney(p.instructor_cents)}</td>
+                  <td className="p-3 text-right">{formatMoney(p.platform_cents)}</td>
                   <td className="p-3 text-xs text-slate-500">
                     <span className="font-mono">{p.provider_order_id}</span>
                     {(perOrder.get(p.provider_order_id) ?? 0) > 1 && <span className="block">Carrito de {perOrder.get(p.provider_order_id)} cursos</span>}
@@ -157,7 +157,7 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
                         <summary className="cursor-pointer text-red-600 hover:underline">Devolver</summary>
                         <form action={refundSale} className="mt-1 space-y-1">
                           <input type="hidden" name="id" value={p.id} />
-                          <p>Se devolverán {formatPrice(p.amount_cents - p.refunded_cents)} al alumno y perderá el acceso a este curso. No se puede deshacer.</p>
+                          <p>Se devolverán {formatMoney(p.amount_cents - p.refunded_cents)} al alumno y perderá el acceso a este curso. No se puede deshacer.</p>
                           <button className="rounded border border-red-300 px-2 py-1 font-semibold text-red-700 hover:bg-red-50">Sí, devolver el dinero</button>
                         </form>
                       </details>
@@ -179,7 +179,7 @@ export default async function AdminSales({ searchParams }: PageProps<"/admin/ven
               <li key={p.id} className="card flex flex-wrap items-center justify-between gap-3">
                 <span>{new Date(p.paid_at).toLocaleDateString("es")} · {nameOf.get(p.instructor_id) ?? "Instructor"} {p.note && <span className="text-slate-500">· {p.note}</span>}</span>
                 <span className="flex items-center gap-3">
-                  <strong>{formatPrice(p.amount_cents)}</strong>
+                  <strong>{formatMoney(p.amount_cents)}</strong>
                   <form action={deletePayout}><input type="hidden" name="id" value={p.id} /><button className="text-xs text-red-600 hover:underline">Borrar</button></form>
                 </span>
               </li>

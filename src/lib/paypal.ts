@@ -1,18 +1,25 @@
 // PayPal Orders v2 desde el servidor. El botón de PayPal también ofrece pagar con tarjeta (Visa, Mastercard...).
-// Variables: PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_ENV (sandbox | live), NEXT_PUBLIC_PAYPAL_CLIENT_ID, PAYPAL_WEBHOOK_ID.
+// Variables: PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_ENV (sandbox | live), PAYPAL_WEBHOOK_ID.
 
 import { DATE_LOCALE, type Lang } from "@/i18n/config";
 import { translate } from "@/i18n/server";
+import { isAdminClientConfigured } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export function isPayPalConfigured() {
-  return Boolean(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET && process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID && process.env.SUPABASE_SERVICE_ROLE_KEY);
+  return Boolean(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET && isAdminClientConfigured());
 }
 
-const baseUrl = () => (process.env.PAYPAL_ENV === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com");
+/** El Client ID no es secreto: el botón de PayPal lo necesita en el navegador. */
+export const paypalButtonId = () => (isPayPalConfigured() ? process.env.PAYPAL_CLIENT_ID! : null);
 
-export const formatPrice = (cents: number, currency = "USD", lang: Lang = "es") =>
-  cents === 0 ? translate(lang, "Gratis") : new Intl.NumberFormat(DATE_LOCALE[lang], { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(cents / 100) + (currency === "USD" ? " USD" : "");
+// La copia de ensayo nunca cobra de verdad, aunque alguien le cargue PAYPAL_ENV=live.
+const baseUrl = () => (process.env.PAYPAL_ENV === "live" && process.env.ENSAYO !== "1" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com");
+
+/** Un monto: 0 es "$0.00". Para el precio de un curso usa formatPrice. */
+export const formatMoney = (cents: number, currency = "USD", lang: Lang = "es") =>
+  new Intl.NumberFormat(DATE_LOCALE[lang], { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(cents / 100) + (currency === "USD" ? " USD" : "");
+export const formatPrice = (cents: number, currency = "USD", lang: Lang = "es") => (cents === 0 ? translate(lang, "Gratis") : formatMoney(cents, currency, lang));
 
 const toValue = (cents: number) => (cents / 100).toFixed(2);
 export const toCents = (value: string) => Math.round(Number.parseFloat(value) * 100);
