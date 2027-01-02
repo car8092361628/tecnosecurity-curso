@@ -229,7 +229,8 @@ El mismo código también compila para Cloudflare Workers con [vinext](https://v
 - `npm run build:vinext` compila y `npm run start:vinext` lo abre en la computadora.
 - `cloudflare.config.ts`: nombre, tareas diarias y claves privadas (se cargan en Cloudflare, nunca en el repositorio).
 - `worker/`: entrada del sitio. Fija la dirección real de la visita y ejecuta las tareas diarias.
-- Las variables `NEXT_PUBLIC_*` deben existir al compilar.
+- Las variables `NEXT_PUBLIC_*` deben existir al compilar, y también `ROOT_DOMAIN` y `DEFAULT_TENANT_SLUG` si se usan.
+- Ensayo: con `ENSAYO=1` y `DATA_BACKEND=d1` al compilar sale una copia de prueba sin tareas diarias, fuera de los buscadores y que solo exige `AUTH_SECRET`. Así no puede enviar correos, cobrar ni tocar los videos reales. `CLAVES_ENSAYO=GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET` agrega las claves que se quieran probar (lista en `worker/claves.ts`).
 - `d1/migrations/`: tablas para la base nueva (D1), equivalentes a las de `supabase/`. El sitio las usa solo en Cloudflare y si se compila con `DATA_BACKEND=d1`; sin eso, y siempre en Vercel, los datos, las cuentas y los archivos siguen en Supabase.
 - `src/lib/d1/permisos.ts`: qué filas puede ver y cambiar cada persona. D1 no lo controla por sí sola: toda consulta hecha en nombre de alguien debe llevar estas condiciones. Un cambio de permisos en `supabase/` se repite aquí.
 - `d1/migrations/0002_acciones_automaticas.sql` y `src/lib/d1/escritura.ts`: lo que la base hace sola al guardar (cupos, revisión de cursos, campos protegidos, auditoría). Toda escritura pasa por `escritura.ts`; nunca se escribe en D1 directamente. Los datos de la base anterior se cargan después de `0001` y antes de `0002`, para que no se disparen las reglas. Las contraseñas y las cuentas de Google van en `accounts`, después de `0003`.

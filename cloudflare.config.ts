@@ -1,4 +1,11 @@
 import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
+import { secretNames } from "./worker/claves.ts";
+
+const d1 = process.env.DATA_BACKEND === "d1";
+// ENSAYO=1: copia de prueba del sitio. No ejecuta tareas diarias, pide no salir en buscadores y usa solo las claves elegidas.
+const rehearsal = process.env.ENSAYO === "1";
+const secrets = secretNames({ d1, rehearsal, extra: process.env.CLAVES_ENSAYO });
+const optionalText = ["ROOT_DOMAIN", "DEFAULT_TENANT_SLUG"].filter((name) => process.env[name]);
 
 export default defineConfig({
   worker: defineWorker({
@@ -11,27 +18,19 @@ export default defineConfig({
       runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
     },
     // Las mismas tareas diarias de vercel.json (UTC). Las rutas están en worker/request.ts.
-    triggers: [triggers.scheduled({ schedule: "0 9 * * *" }), triggers.scheduled({ schedule: "0 10 * * *" })],
+    triggers: rehearsal ? [] : [triggers.scheduled({ schedule: "0 9 * * *" }), triggers.scheduled({ schedule: "0 10 * * *" })],
     env: {
       ASSETS: bindings.assets(),
       // Base de datos nueva. El sitio la usa solo si se compila con DATA_BACKEND=d1; si no, sigue en Supabase.
       DB: bindings.d1({ name: "tecnosecurity-curso" }),
       // Archivos (almacén R2), también solo con DATA_BACKEND=d1.
       FILES: bindings.r2({ name: "tecnosecurity-archivos" }),
-      DATA_BACKEND: bindings.text(process.env.DATA_BACKEND === "d1" ? "d1" : "supabase"),
+      DATA_BACKEND: bindings.text(d1 ? "d1" : "supabase"),
+      ENSAYO: bindings.text(rehearsal ? "1" : ""),
+      ...Object.fromEntries(optionalText.map((name) => [name, bindings.text(process.env[name]!)])),
       // Claves privadas: se cargan en Cloudflare, nunca aquí. Una clave sin declarar no llega a process.env en las pruebas locales.
-      SUPABASE_SERVICE_ROLE_KEY: bindings.secret(),
-      // Cuentas en D1: AUTH_SECRET firma las sesiones y los enlaces de archivos (32 letras o más) y las de Google encienden su botón.
-      AUTH_SECRET: bindings.secret(),
-      GOOGLE_CLIENT_ID: bindings.secret(),
-      GOOGLE_CLIENT_SECRET: bindings.secret(),
-      CRON_SECRET: bindings.secret(),
-      PAYPAL_ENV: bindings.secret(),
-      PAYPAL_CLIENT_ID: bindings.secret(),
-      PAYPAL_CLIENT_SECRET: bindings.secret(),
-      PAYPAL_WEBHOOK_ID: bindings.secret(),
-      RESEND_API_KEY: bindings.secret(),
-      EMAIL_FROM: bindings.secret(),
+      // La lista está en worker/claves.ts; Cloudflare no publica el sitio si falta alguna.
+      ...Object.fromEntries(secrets.map((name) => [name, bindings.secret()])),
     },
   }),
 });
